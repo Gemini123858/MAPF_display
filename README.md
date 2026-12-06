@@ -2,9 +2,9 @@
 
 ## 在线查看轨迹
 
-交互报告通过 GitLab Pages 发布。首次部署后，在项目的 **Deploy → Pages** 复制站点地址。站点首页按场景列出报告，打开即可在浏览器中播放和切换方法。
+交互报告通过 GitHub Pages 发布。部署完成后可打开[在线报告目录](https://gemini123858.github.io/MAPF_display/)，按场景查看轨迹并切换方法。
 
-默认分支的 CI 会运行 `build_pages.py`，把索引和 `runs/*/*/report.html` 发布到 Pages。构建使用现有报告，无需安装求解器或重新跑实验。如果只向项目成员分享，请在 GitLab 的 Pages 权限里选择 **Only Project Members**。自建实例需要管理员启用 Pages，项目也需要可用的 CI Runner。
+首次部署需要在 GitHub 的 **Settings → Pages → Source** 选择 **GitHub Actions**。推送到 `main` 后，工作流运行 `build_pages.py`，用已有的 HTML 构建并发布站点。GitLab 流水线已在本分支的配置中暂停。
 
 本地预览可在仓库根目录运行 `python3 build_pages.py --output /tmp/mapf-pages-preview`，然后用浏览器打开输出的 `index.html`。
 
@@ -20,13 +20,10 @@ Already a pro? Just edit this README.md and make it your own. Want to make it ea
 ## Add your files
 
 * [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository). With both push URLs configured on your local `origin`, push to both repositories with:
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.nju-slab.cn/Gemini/mapf_display.git
-git branch -M main
-git push -uf origin main
+git push origin main
 ```
 
 ## Integrate with your tools
