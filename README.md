@@ -1,5 +1,14 @@
 # MAPF_display
 
+## 在线查看轨迹
+
+交互报告通过 GitLab Pages 发布。首次部署后，在项目的 **Deploy → Pages** 复制站点地址。站点首页按场景列出报告，打开即可在浏览器中播放和切换方法。
+
+默认分支的 CI 会运行 `build_pages.py`，把索引和 `runs/*/*/report.html` 发布到 Pages。构建使用现有报告，无需安装求解器或重新跑实验。如果只向项目成员分享，请在 GitLab 的 Pages 权限里选择 **Only Project Members**。自建实例需要管理员启用 Pages，项目也需要可用的 CI Runner。
+
+本地预览可在仓库根目录运行 `python3 build_pages.py --output /tmp/mapf-pages-preview`，然后用浏览器打开输出的 `index.html`。
+
+
 
 
 ## Getting started

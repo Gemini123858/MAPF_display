@@ -3,3 +3,5 @@ __pycache__/
 *.json
 *.csv
 *.py
+!/build_pages.py
+/public/

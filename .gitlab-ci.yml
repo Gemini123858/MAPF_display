@@ -1,0 +1,11 @@
+publish-reports:
+  stage: deploy
+  image: python:3.12-slim
+  script:
+    - python3 build_pages.py
+  pages: true
+  artifacts:
+    paths:
+      - public/
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
