@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DCC · 网络结构与张量流</title>
+<style>
+:root {
+  color-scheme:light; --paper:#edf1f6; --white:#fff; --ink:#182b43; --sub:#465c73;
+  --line:#cfd9e5; --accent:#006d77; --active:#daf3f1;
+  font-family:"Inter","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+}
+* { box-sizing:border-box }
+body { margin:0; background:var(--paper); color:var(--ink); line-height:1.6 }
+main { max-width:1100px; margin:auto; padding:clamp(14px,3vw,34px) }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(1.8rem,4vw,2.55rem); line-height:1.2; letter-spacing:-.04em }
+h2 { font-size:1.25rem; line-height:1.4 }
+p { color:var(--sub) }
+header p { margin-top:8px }
+a { color:#175984 }
+button,select,input { font:inherit }
+button,select { border:1px solid var(--line); background:white; color:var(--ink); border-radius:7px; padding:6px 11px }
+button { cursor:pointer }
+button:hover:not(:disabled) { border-color:var(--accent) }
+button:disabled { opacity:.44; cursor:default }
+:focus-visible { outline:3px solid #418ca8; outline-offset:3px }
+.settings,.controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px }
+.settings { margin:17px 0 12px }
+.shape-notation { margin:12px 0; font-size:.9rem }
+.settings label { display:flex; align-items:center; gap:6px }
+.workspace { display:grid; grid-template-columns:minmax(0,2.05fr) minmax(0,1fr); gap:14px; align-items:start }
+.diagram,.inspector { background:var(--white); border:1px solid var(--line); border-radius:12px; overflow:hidden }
+.diagram svg { display:block; width:100%; height:auto; max-height:780px; margin:auto }
+.inspector { padding:16px }
+.inspector > p { margin-top:9px }
+.controls { margin-top:14px }
+.primary { background:var(--accent); border-color:var(--accent); color:white }
+.timeline { display:flex; gap:6px; flex-wrap:wrap; padding:12px 0 0 }
+.timeline button { width:33px; padding:2px; font-variant-numeric:tabular-nums }
+.timeline [aria-current="step"] { color:white; background:var(--accent); border-color:var(--accent) }
+.shape-readout { display:block; width:fit-content; max-width:100%; margin-top:10px; padding:5px 8px; background:#ebf5f6; border-radius:5px; color:#04535c; overflow-wrap:anywhere }
+code,.shape { font-family:ui-monospace,"Cascadia Code",monospace; font-variant-numeric:tabular-nums }
+.detail { border-top:1px solid var(--line); padding-top:10px; font-size:.88rem }
+.badge { color:var(--accent); font-size:.85rem; font-weight:650; margin-bottom:5px }
+svg .edge { fill:none; stroke:#8092a8; stroke-width:1.65; marker-end:url(#arrow) }
+svg .edge.active { stroke:var(--accent); stroke-width:3; marker-end:url(#arrow-active) }
+svg .node rect { stroke:#8c9db0; stroke-width:1; rx:7; fill:#f6f8fb }
+svg .node text { text-anchor:middle; fill:var(--ink); font-size:15px; font-weight:670 }
+svg .node .small { font-size:10.5px; font-weight:500; fill:var(--sub) }
+svg .node.input rect { fill:#eef6fd }
+svg .node.transformer rect { fill:#eef0fd; stroke:#999ecf }
+svg .node.output rect { fill:#eaf6f4 }
+svg .node.active rect { fill:var(--active); stroke:var(--accent); stroke-width:2.5 }
+svg .shape { fill:var(--sub); font-size:12px; paint-order:stroke; stroke:#fff; stroke-width:4px; stroke-linejoin:round }
+svg .shape.active { fill:#005d66; font-weight:750 }
+svg .packet { fill:#007681; stroke:white; stroke-width:1.8; pointer-events:none }
+svg .zone { fill:#fff; stroke:#c1cddd; stroke-width:1; stroke-dasharray:5 4; rx:10 }
+svg .zone-label { fill:#496079; font-size:11px }
+svg .node[role="button"] { cursor:pointer }
+svg .node[role="button"]:hover rect,svg .node[role="button"]:focus-visible rect { stroke:var(--accent); stroke-width:2.7; fill:var(--active) }
+dialog { width:min(780px,calc(100% - 24px)); max-height:calc(100% - 24px); padding:0; color:var(--ink); background:white; border:1px solid var(--line); border-radius:12px }
+dialog::backdrop { background:#172b46a0 }
+.modal-head { position:sticky; z-index:2; top:0; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 18px; background:white; border-bottom:1px solid var(--line) }
+.modal-body { padding:15px 18px 20px }
+.modal-body p + p { margin-top:8px }
+.modal-body .settings { margin-top:12px }
+.design { padding:8px 10px; margin-top:12px; background:#ebf5f6; border-radius:6px }
+.design strong { color:#04535c; margin-right:.5em }
+.calc { margin:12px 0; padding:0; list-style:none; display:grid; gap:7px }
+.calc li { padding:8px 11px; border:1px solid var(--line); border-radius:6px }
+.calc code { display:block; color:#04535c; overflow-wrap:anywhere }
+
+main { max-width:1230px }
+.workspace { grid-template-columns:minmax(0,2.25fr) minmax(0,1fr) }
+.diagram { overflow:auto }
+.diagram svg { min-width:660px; max-height:none }
+svg .zone { fill:#f9fbfd }
+svg .node.section rect { fill:#edf6e8; stroke:#a4b49c }
+svg .node.loss rect { fill:#fbeded; stroke:#ccaaaa }
+svg .node.active rect { fill:var(--active); stroke:var(--accent) }
+svg .zone-label { font-size:13px }
+.inspector .calc { font-size:.9rem }
+.example { border:1px solid var(--line); border-radius:8px; padding:12px; margin-top:14px }
+.example h3 { margin:0 0 6px; font-size:1rem }
+.example .controls { margin:8px 0 }
+.example button[aria-pressed="true"] { color:white; background:var(--accent) }
+.example-grid { display:grid; gap:3px; max-width:420px; margin:10px 0 }
+.example-grid button,.example-grid span { display:grid; place-items:center; padding:0; aspect-ratio:1; min-width:0; border-radius:3px; font:clamp(.57rem,2.4vw,.83rem) ui-monospace,monospace; background:#eff4fa }
+.example-grid .on { background:#cdf0e7; color:#144b44 }
+.example-grid .wall { background:#42556c; color:white }
+.example-grid .outside { background:#f6f6f6 }
+.example-grid .excluded { background:#ffebd8 }
+.example-grid .selected { outline:2px solid #175984; outline-offset:-2px }
+.example-grid .self { box-shadow:inset 0 0 0 2px #175984; font-weight:700 }
+.example-output { background:#edf5f8; padding:8px; border-radius:6px; overflow-wrap:anywhere }
+table { width:100%; border-collapse:collapse; margin:8px 0; font-size:.9rem }
+th,td { text-align:left; padding:4px 7px; border-bottom:1px solid var(--line) }
+tr.best { background:#ddf3eb; font-weight:700 }
+@media (max-width:830px) { .workspace { grid-template-columns:1fr } }
+.dcc-agent { fill:#edf4fa; stroke:#8c9db0; stroke-width:1.5 }
+.dcc-agent.focus { fill:#daf3f1; stroke:#006d77; stroke-width:2.5 }
+.dcc-link { stroke:#8092a8; stroke-width:2 }
+.dcc-link.focus { stroke:#006d77; stroke-width:3 }
+.dcc-comm-svg { display:block; width:min(100%,390px); margin:8px 0 }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>DCC 网络结构与张量流</h1>
+    <p>从下往上读。点击模块查看它接收什么、怎么算，以及输出交给谁。</p>
+  </header>
+  <p class="shape-notation">同一环境步内，先用遮挡测试决定向谁请求，再做两轮通信。t 表示环境步，图中省略 batch 轴。</p>
+  <div class="workspace">
+    <div class="diagram">
+      <svg id="diagram" viewBox="0 0 850 1024" role="group" aria-label="DCC 张量流，可点击模块">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="8.7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#8092a8"/></marker>
+          <marker id="arrow-active" viewBox="0 0 10 10" refX="8.7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#006d77"/></marker>
+        </defs>
+        <rect class="zone" x="180" y="180" width="636" height="713"/>
+        <text class="zone-label" x="195" y="201">DCC · 共享参数</text>
+        <g id="edges"></g>
+        <g id="nodes"></g>
+        <circle class="packet" id="packet" r="5" visibility="hidden"/>
+      </svg>
+    </div>
+    <aside class="inspector">
+      <h2 id="title"></h2>
+      <code id="shape" class="shape-readout"></code>
+      <p id="desc"></p>
+      <ul id="steps" class="calc"></ul>
+      <div class="controls">
+        <button id="open" class="primary">查看计算过程</button>
+        <button id="prev">上一个</button>
+        <button id="next">下一个</button>
+        <button id="play">播放</button>
+      </div>
+    </aside>
+  </div>
+</main>
+<dialog id="modal" aria-labelledby="modal-title">
+  <div class="modal-head"><h2 id="modal-title"></h2><button id="close">关闭</button></div>
+  <div class="modal-body" id="modal-body"></div>
+</dialog>
+<script>
+const modules = {
+  obs: {
+    label:'局部观测', tag:'占据 · 障碍 · 四方向提示', box:[341,967,242], kind:'input',
+    shape:'6 × [9,9] → [6,9,9]',
+    desc:'以当前 agent 为中心取半径 4 的方窗。图中跟踪一个 agent 的计算。',
+    steps:[
+      ['通道 0、1','通道 0 标记其他 agent 的占据，自身中心为 0。通道 1 标记静态障碍。公开环境对窗口超出地图的部分补 0。'],
+      ['通道 2–5','从自己的目标在静态地图上反向计算四邻接最短步数 D。对窗口每个自由格，若向上、下、左、右中的某一方向走一步会使 D 降低，就把该方向的通道写 1。同一格可以有几个方向同时为 1。']
+    ],
+    why:'论文沿用 DHC 的启发通道，把多条可能的单 agent 最短路径方向编码进局部观测。'
+  },
+  variants: {
+    label:'逐个遮掉邻居', tag:'只清除一个占据像素', box:[341,853,246], kind:'section',
+    shape:'原观测 [6,9,9] → 1+K 份 [6,9,9]',
+    desc:'K 是方窗内的其他 agent 数。每个可见邻居各做一份遮挡副本，外加原观测。',
+    steps:[
+      ['谁是候选','相对行、列偏移都在 −4 到 +4 的 agent 可测试，排除自己。默认选择通信时，候选由方窗产生。'],
+      ['如何遮挡','邻居在相对位置 (dr,dc)，只把第 0 通道的 [4+dr,4+dc] 改成 0。每份副本都从原观测开始，其他邻居、障碍、方向提示保持原值。'],
+      ['进入同一套网络','原观测和所有变体都用同一组 CNN、时间 GRU 和 Q 头参数。每份变体使用相同的上一动作与上一环境步隐藏状态。']
+    ],
+    why:'论文用「这个邻居消失时，我的临时动作会不会变」来测试它对当前决策的影响。'
+  },
+  encoder: {
+    label:'Observation Encoder', tag:'4 × 无 padding 的 3×3 Conv', box:[341,739,246], kind:'transformer',
+    shape:'每份 [6,9,9] → [64,7,7] → [128,5,5] → [192,3,3] → [256,1,1] → [256]',
+    desc:'四次卷积逐步缩小空间维度，每层后接 LeakyReLU(0.2)。',
+    steps:[['最后展平','保留 256 个通道，给每份观测输出一个 [256] 向量。']]
+  },
+  context: {
+    label:'上一动作与隐藏状态', tag:'aₜ₋₁ [5] · hₜ₋₁ [256]', box:[691,739,220], kind:'input',
+    shape:'上一动作 [5] + 上次通信后状态 [256]',
+    desc:'上一动作是 one-hot，环境在步结束后按提交的动作编号写入，回合首帧全零。上次通信后的隐藏状态用于时间 GRU，回合首帧也全零。',
+    steps:[['同一时间步','遮掉 B 和遮掉 C 的测试共享同一份历史；各副本独立前向，不会先用其中一份更新历史再测试另一份。']]
+  },
+  memory: {
+    label:'拼接上一动作 → 时间 GRU', tag:'每份原始 / 遮挡观测独立处理', box:[341,625,246], kind:'transformer',
+    shape:'[256] ∥ [5] → [261]；GRUCell([261],[256]) → [256]',
+    desc:'把上一步动作拼接到 CNN 特征末尾，再用上一环境步隐藏状态初始化 GRU。',
+    steps:[
+      ['原观测的 e⁰','原观测产生的 [256] 会进入两轮通信。'],
+      ['遮挡观测的 e⁰₋ⱼ','这些 [256] 只送给临时 Q 读出，用来判断是否对邻居 j 发请求。']
+    ]
+  },
+  gate: {
+    label:'临时 Q → 请求掩码', tag:'argmax(原观测) ≠ argmax(遮挡)', box:[691,536,245], kind:'section',
+    shape:'1+K 个 [256] → [1+K,5] → K 个请求判断',
+    desc:'每份隐藏状态以同一个 dueling Q 头算出五个临时 Q 值。逐一比较最优动作，改变时才发送请求。',
+    steps:[
+      ['一个邻居对应一次比较','原观测想向右，遮掉 B 后改成向上，就设置 A→B；遮掉 C 后仍向右，就不设置 A→C。'],
+      ['布尔矩阵怎么读','联合实现用 mask[i,j] 表示 i 请求 j，没有自环。同一时刻 A 可以请求 B，B 可以不请求 A。'],
+      ['临时与最终动作','临时动作只用于选边。正式动作会在通信后用同一组 Q 头参数重新计算。']
+    ]
+  },
+  request: {
+    label:'第 1 轮 · Request', tag:'请求者发出原观测状态', box:[341,459,246], kind:'transformer',
+    shape:'Kᵢ 个发送者 [256] + 相对坐标 → [128] → e¹ᵢ [256]',
+    desc:'沿请求箭头发送当前步的原观测状态 e⁰。比如 A→B 表示 B 收到 A 的 e⁰，先把请求者的信息融合进自己的状态。',
+    steps:[
+      ['接收者的 Query','每轮各有一套参数。先 LayerNorm，再把接收者状态 [256] 映射成 4 个 [32] 的 Query。'],
+      ['每条入边的 Key 与 Value','对 s→r，代码用坐标差 p_r−p_s。把两维偏移移到 0…8，再按 (dr+4)+9(dc+4) 取出 [81] one-hot，Linear 得 [16]。与发送者的归一化 [256] 拼成 [272]，分别投影出四头 K 与 V。'],
+      ['四头聚合并更新','每头把一个 Query 与 Kᵢ 个 Key 打分，除以 √32，在发送者间 softmax，对 Value 加权求和。四头拼成 [128]，经 Linear 后输入通信 GRU，旧隐藏状态为接收者自身的 [256]。'],
+      ['收到零条消息','原样保留自身状态。公开实现不加自环，自身信息由 Query 和 GRU 状态提供。论文公式的聚合集合还包含自身。']
+    ],
+    why:'请求先携带请求者自己的状态，让被问到的 agent 在回复之前知道谁在向它询问。'
+  },
+  reply: {
+    label:'第 2 轮 · Reply', tag:'反转请求边 · 发送第一轮结果', box:[341,345,246], kind:'transformer',
+    shape:'Kᵢ 个第一轮状态 [256] + 相对坐标 → [128] → e²ᵢ [256]',
+    desc:'请求掩码转置。之前 A→B，此时改成 B→A，B 发出聚合过请求的 e¹。',
+    steps:[
+      ['同型模块，各自学习参数','仍用四头注意力和通信 GRU。所有发送者读取同一批第一轮结果。'],
+      ['接收范围','A 只接收自己发出请求的对象的回复。若 A 同时请求 B 和 C，就在第二轮对这两条回复做加权聚合。'],
+      ['本步输出','e² 进入动作 Q 头，并保存为下一环境步时间 GRU 的隐藏状态。']
+    ]
+  },
+  q: {
+    label:'Dueling Q Head', tag:'State Value + 中心化 Advantage', box:[341,231,246], kind:'output',
+    shape:'[256] → V [1]、A [5] → Q [5]',
+    desc:'两个独立的 Linear 从同一个状态读出 V 和 A。每个动作的 Q 是 V 加对应 A，再减五个 A 的平均值。',
+    steps:[['同一组权重读两次','筛选通信前用 e⁰ 与遮挡副本的状态得到临时 Q。两轮通信后用 e² 得到最终 Q。']]
+  },
+  action: {
+    label:'Argmax · 最终动作提议', tag:'上 / 下 / 左 / 右 / 等待', box:[341,117,246], kind:'output',
+    shape:'Q [5] → 动作 ID',
+    desc:'官方实现的编号 0 到 4 依次是上、下、左、右、等待。对最终 Q 取最大项。',
+    steps:[['环境执行','各 agent 的动作提议一起交给环境。环境对越界、障碍与 agent 冲突做检查并处理回退，实际位置进入下一帧观测。']]
+  }
+};
+const edges = [
+  ['obs','variants','M341 939 V881','[6,9,9]',353,914],
+  ['variants','encoder','M341 825 V767','原始 + 遮挡',355,799],
+  ['encoder','memory','M341 711 V653','[256] × (1+K)',354,687],
+  ['context','memory','M691 711 V663 H453 V640','[5] 与 [256]',539,654],
+  ['memory','gate','M464 625 H691 V564','原始 + 遮挡状态',510,614],
+  ['memory','request','M341 597 V487','原始 e⁰ [256]',354,558],
+  ['gate','request','M691 508 V459 H464','请求边 i → j',566,448],
+  ['request','reply','M341 431 V373','e¹ [256]',354,401],
+  ['gate','reply','M773 508 V345 H464','同一掩码转置',551,334],
+  ['reply','q','M341 317 V259','e² [256]',354,287],
+  ['q','action','M341 203 V145','Q [5]',354,174]
+];
+const flow = ['obs','variants','encoder','context','memory','gate','request','reply','q','action'];
+const byId = id => document.getElementById(id);
+const svgNS = 'http://www.w3.org/2000/svg';
+function svg(name, attributes, text) {
+  const el = document.createElementNS(svgNS, name);
+  for (const [key, value] of Object.entries(attributes)) el.setAttribute(key, value);
+  if (text) el.textContent = text;
+  return el;
+}
+
+function element(name, text, cssClass) {
+  const el = document.createElement(name);
+  if (text) el.textContent = text;
+  if (cssClass) el.className = cssClass;
+  return el;
+}
+
+const wires = edges.map(([from,to,d,shape,x,y]) => {
+  const path = svg('path',{d,class:'edge'});
+  const label = svg('text',{x,y,class:'shape'},shape);
+  byId('edges').append(path,label);
+  return {from,to,path,label};
+});
+const nodes = new Map();
+for (const [key, module] of Object.entries(modules)) {
+  const [x,y,width] = module.box;
+  const group = svg('g',{class:'node '+module.kind,role:'button',tabindex:0,'aria-label':module.label});
+  group.append(
+    svg('rect',{x:x-width/2,y:y-28,width,height:56}),
+    svg('text',{x,y:y-3},module.label),
+    svg('text',{x,y:y+16,class:'small'},module.tag)
+  );
+  group.addEventListener('click',() => openModule(key));
+  group.addEventListener('keydown',event => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      openModule(key);
+    }
+  });
+  byId('nodes').append(group);
+  nodes.set(key,group);
+}
+
+function renderSteps(list, module) {
+  list.replaceChildren();
+  for (const [label,explanation] of module.steps ?? []) {
+    const item = element('li');
+    item.append(element('strong',label),element('div',explanation));
+    list.append(item);
+  }
+  list.hidden = !module.steps?.length;
+}
+
+let current = 0;
+let timer;
+let animation;
+function select(key) {
+  current = flow.indexOf(key);
+  const module = modules[key];
+  byId('title').textContent = module.label;
+  byId('shape').textContent = module.shape;
+  byId('desc').textContent = module.desc;
+  renderSteps(byId('steps'),module);
+  byId('prev').disabled = current === 0;
+  byId('next').disabled = current === flow.length - 1;
+  for (const [id,node] of nodes) node.classList.toggle('active',id === key);
+  let first;
+  for (const wire of wires) {
+    const active = wire.to === key;
+    if (active) first ??= wire;
+    wire.path.classList.toggle('active',active);
+    wire.label.classList.toggle('active',active);
+  }
+  cancelAnimationFrame(animation);
+  const packet = byId('packet');
+  packet.setAttribute('visibility','hidden');
+  if (!first || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const length = first.path.getTotalLength();
+  const start = performance.now();
+  function advance(now) {
+    const ratio = Math.min(1,(now-start)/480);
+    const p = first.path.getPointAtLength(ratio*length);
+    packet.setAttribute('cx',p.x);
+    packet.setAttribute('cy',p.y);
+    packet.setAttribute('visibility',ratio < 1 ? 'visible' : 'hidden');
+    if (ratio < 1) animation = requestAnimationFrame(advance);
+  }
+  animation = requestAnimationFrame(advance);
+}
+
+function pause() {
+  clearInterval(timer);
+  timer = undefined;
+  byId('play').textContent = '播放';
+}
+function openModule(key) {
+  pause();
+  select(key);
+  const module = modules[key];
+  byId('modal-title').textContent = module.label;
+  const body = byId('modal-body');
+  const list = element('ul', '', 'calc');
+  renderSteps(list,module);
+  body.replaceChildren(element('code',module.shape,'shape-readout'),element('p',module.desc),list);
+  if (module.why) body.append(element('p',module.why,'design'));
+  const example = examples[key];
+  if (example) body.append(example());
+  if (!byId('modal').open) byId('modal').showModal();
+}
+byId('open').onclick = () => openModule(flow[current]);
+byId('close').onclick = () => byId('modal').close();
+byId('prev').onclick = () => { pause(); if (current > 0) select(flow[current-1]); };
+byId('next').onclick = () => { pause(); if (current < flow.length-1) select(flow[current+1]); };
+byId('play').onclick = () => {
+  if (timer) { pause(); return; }
+  if (current === flow.length-1) select(flow[0]);
+  byId('play').textContent = '暂停';
+  timer = setInterval(() => {
+    if (current < flow.length-1) select(flow[current+1]);
+    else pause();
+  },1250);
+};
+
+function examplePanel(title, intro) {
+  const panel = element('section','','example');
+  panel.append(element('h3',title),element('p',intro));
+  return panel;
+}
+function choice(container,label,change) {
+  const button = element('button',label);
+  button.type = 'button';
+  button.onclick = change;
+  container.append(button);
+  return button;
+}
+const actionNames = ['上','下','左','右','等待'];
+const directions = [[-1,0],[1,0],[0,-1],[0,1]];
+
+function observationExample() {
+  const panel = examplePanel('点一格，查看 6 个输入值','示例中的目标在 9×9 窗外。先在整张静态图上算距离，再裁出这一窗。');
+  const tabs = element('div','','controls');
+  const board = element('div','','example-grid');
+  board.style.gridTemplateColumns = 'repeat(9,minmax(0,1fr))';
+  board.setAttribute('aria-label','9×9 局部观测');
+  const note = element('p','','example-output');
+  note.setAttribute('aria-live','polite');
+  panel.append(tabs,board,note);
+  const center = [5,5];
+  const goal = [0,10];
+  const walls = new Set(['2,6','3,6','4,6','6,3','6,4','6,5']);
+  const agents = new Set(['3,4','5,7','8,8']);
+  const adjacent = ([r,c]) => directions.map(([dr,dc]) => [r+dr,c+dc]);
+  const distances = new Map([[String(goal),0]]);
+  const queue = [goal];
+  for (let head = 0; head < queue.length; head++) {
+    for (const next of adjacent(queue[head])) {
+      const key = String(next);
+      if (next.every(v => v >= 0 && v < 11) && !walls.has(key) && !distances.has(key)) {
+        distances.set(key,distances.get(String(queue[head]))+1);
+        queue.push(next);
+      }
+    }
+  }
+  function inputs(cell) {
+    const key = String(cell);
+    const d = distances.get(key);
+    return [
+      Number(agents.has(key)),
+      Number(walls.has(key)),
+      ...adjacent(cell).map(n => Number(d !== undefined && distances.get(String(n)) === d-1))
+    ];
+  }
+  const names = ['占据','障碍','上 ↑','下 ↓','左 ←','右 →','距离 D'];
+  let view = 6;
+  let selected = center;
+  const buttons = names.map((name,ch) => choice(tabs,name,() => { view=ch; render(); }));
+  const cells = [];
+  for (let r = 1; r <= 9; r++) {
+    for (let c = 1; c <= 9; c++) {
+      const pos = [r,c];
+      cells.push({pos,tile:choice(board,'',() => { selected=pos; render(); })});
+    }
+  }
+  function render() {
+    buttons.forEach((button,i) => button.setAttribute('aria-pressed',i === view));
+    for (const {pos,tile} of cells) {
+      const key = String(pos);
+      const values = inputs(pos);
+      const value = view === 6 ? distances.get(key) ?? '■' : values[view];
+      const active = key === String(selected);
+      tile.textContent = value;
+      tile.classList.toggle('wall',view === 6 && walls.has(key));
+      tile.classList.toggle('on',view < 6 && value === 1);
+      tile.classList.toggle('self',key === String(center));
+      tile.classList.toggle('selected',active);
+      tile.setAttribute('aria-pressed',active);
+      tile.setAttribute('aria-label','地图格 '+key+'，'+names[view]+' '+value);
+    }
+    const key = String(selected);
+    const d = distances.get(key);
+    const values = inputs(selected);
+    const hints = actionNames.slice(0,4).filter((_,i) => values[i+2]);
+    const local = selected.map(x => x-1);
+    note.textContent = '窗口格 ('+local.join(',')+') · D = '+(d ?? '不可达')+
+      ' · [占据, 障碍, 上, 下, 左, 右] = ['+values.join(', ')+']。'+
+      (hints.length ? hints.join('、')+' 都能让到目标的距离减少 1。' : '这个格没有能让距离减少 1 的方向。');
+  }
+  render();
+  return panel;
+}
+
+const neighbors = [
+  {id:'B', dr:0, dc:1, q:[0.9,0.0,0.3,0.6,0.2]},
+  {id:'C', dr:-1, dc:1, q:[0.1,0.4,0.3,0.9,0.2]},
+  {id:'D', dr:1, dc:1, q:[0.2,0.7,0.1,0.8,0.3]}
+];
+
+function maskExample() {
+  const panel = examplePanel('遮一位邻居，看首选动作是否翻转',
+    '以 A 为中心。下面的临时 Q 值用于演示比较规则。栅格只显示通道 0，其他 5 个通道沿用原观测。');
+  const controls = element('div','','controls');
+  const grid = element('div','','example-grid');
+  grid.style.gridTemplateColumns = 'repeat(9,minmax(0,1fr))';
+  grid.setAttribute('role','img');
+  const body = element('div');
+  body.setAttribute('aria-live','polite');
+  panel.append(controls,grid,body);
+  const baseline = [0.6,0.2,0.4,1.0,0.1];
+  const options = [{id:'原观测',q:baseline},...neighbors];
+  const buttons = options.map((row,i) => choice(controls,
+    i === 0 ? row.id : '遮掉 '+row.id, () => render(i)));
+  const pick = q => q.indexOf(Math.max(...q));
+  const baselineAction = pick(baseline);
+  const requests = neighbors.filter(({q}) => pick(q) !== baselineAction).map(({id}) => 'A→'+id);
+  const tiles = [];
+  for (let dr = -4; dr <= 4; dr++) {
+    for (let dc = -4; dc <= 4; dc++) {
+      const node = element('span');
+      const agent = neighbors.find(n => n.dr === dr && n.dc === dc);
+      grid.append(node);
+      tiles.push({node,agent,center:dr === 0 && dc === 0});
+    }
+  }
+  function render(i) {
+    buttons.forEach((btn,j) => btn.setAttribute('aria-pressed',i === j));
+    const selected = options[i];
+    const q = selected.q;
+    const action = pick(q);
+    for (const {node,agent,center} of tiles) {
+      const removed = i !== 0 && agent?.id === selected.id;
+      node.textContent = center ? 'A·0' : agent ? agent.id+'·'+(removed ? '0' : '1') : '0';
+      node.classList.toggle('self',center);
+      node.classList.toggle('on',!!agent && !removed);
+      node.classList.toggle('excluded',removed);
+    }
+    grid.setAttribute('aria-label',i ? '占据图：已清除 '+selected.id : '原始占据图');
+    const table = element('table');
+    const header = element('tr');
+    for (const title of ['动作','原观测 Q',i ? '遮掉 '+selected.id+' 的 Q' : '首选']) {
+      const col = element('th',title);
+      col.scope = 'col';
+      header.append(col);
+    }
+    const head = element('thead');
+    head.append(header);
+    const tbody = element('tbody');
+    for (const [j,name] of actionNames.entries()) {
+      const row = element('tr','',j === action ? 'best' : '');
+      for (const value of [name,baseline[j].toFixed(2),i ? q[j].toFixed(2) : j === action ? '✓' : '']) {
+        row.append(element('td',value));
+      }
+      tbody.append(row);
+    }
+    table.append(head,tbody);
+    const result = i === 0 ? '原观测首选「'+actionNames[baselineAction]+'」。对三位邻居分别做遮挡测试后，请求边只有 '+requests.join('、')+'。' :
+      '原观测「'+actionNames[baselineAction]+'」→ 遮掉 '+selected.id+' 后「'+actionNames[action]+'」。'+
+      (action === baselineAction ? '首选没变，A 不向 '+selected.id+' 发请求。' : '首选改变，A 向 '+selected.id+' 发请求。');
+    body.replaceChildren(table,element('p',result,'example-output'));
+  }
+  render(0);
+  return panel;
+}
+
+function communicationExample(initialRound) {
+  const panel = examplePanel('同一组 agent，来回传了什么',
+    '沿用 A 只请求 B 的例子，再加上 D 请求 B、B 请求 C。切换轮次和接收者，查看它实际收到的向量。');
+  const roundControls = element('div','','controls');
+  const recipients = element('div','','controls');
+  recipients.setAttribute('role','group');
+  recipients.setAttribute('aria-label','选择接收者');
+  const diagram = svg('svg',{viewBox:'0 0 320 172',class:'dcc-comm-svg',role:'img','aria-label':'两轮通信方向'});
+  const note = element('p','','example-output');
+  note.setAttribute('aria-live','polite');
+  panel.append(roundControls,recipients,diagram,note);
+  const agentXY = {A:[58,84], B:[174,84], C:[174,27], D:[174,143]};
+  const agentPos = {A:[0,0], B:[0,1], C:[-1,1], D:[1,1]};
+  const requests = [['A','B'],['D','B'],['B','C']];
+  let round = initialRound;
+  let receiver = round ? 'A' : 'B';
+  const roundButtons = ['第 1 轮 · Request','第 2 轮 · Reply'].map((label,i) =>
+    choice(roundControls,label,() => { round=i; render(); }));
+  const picks = Object.keys(agentXY).map(id => choice(recipients,'接收者 '+id,() => { receiver=id; render(); }));
+
+  function render() {
+    roundButtons.forEach((b,i) => b.setAttribute('aria-pressed',i === round));
+    picks.forEach((b,i) => b.setAttribute('aria-pressed',Object.keys(agentXY)[i] === receiver));
+    const markerId = 'dcc-example-arrow';
+    const defs = svg('defs',{});
+    const marker = svg('marker',{id:markerId,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto'});
+    marker.append(svg('path',{d:'M0 0 L10 5 L0 10 Z',fill:'#006d77'}));
+    defs.append(marker);
+    diagram.replaceChildren(defs);
+    const edges = round === 0 ? requests : requests.map(([s,r]) => [r,s]);
+    const senders = edges.filter(([,r]) => r === receiver).map(([s]) => s);
+    for (const [from,to] of edges) {
+      const [x1,y1] = agentXY[from];
+      const [x2,y2] = agentXY[to];
+      const length = Math.hypot(x2-x1,y2-y1);
+      const dx = (x2-x1)/length;
+      const dy = (y2-y1)/length;
+      diagram.append(svg('line',{
+        x1:x1+dx*17,y1:y1+dy*17,x2:x2-dx*18,y2:y2-dy*18,
+        class:'dcc-link'+(to === receiver ? ' focus' : ''),'marker-end':'url(#'+markerId+')'
+      }));
+    }
+    for (const [id,[x,y]] of Object.entries(agentXY)) {
+      diagram.append(svg('circle',{cx:x,cy:y,r:16,class:'dcc-agent'+(id === receiver ? ' focus' : '')}));
+      diagram.append(svg('text',{x,y:y+5,'text-anchor':'middle',fill:'#182b43','font-size':14},id));
+    }
+    diagram.setAttribute('aria-label','通信边 '+edges.map(([s,r]) => s+'→'+r).join('、'));
+    const fromStage = round ? 'e¹' : 'e⁰';
+    const toStage = round ? 'e²' : 'e¹';
+    const prefix = '第 '+(round+1)+' 轮，'+receiver+' 有 '+senders.length+' 条入边。';
+    if (!senders.length) {
+      note.textContent = prefix+'没有消息要聚合，保留自己的 '+fromStage+' [256]，直接作为 '+toStage+'。';
+    } else {
+      const sender = senders[0];
+      const [dr,dc] = agentPos[receiver].map((v,i) => v-agentPos[sender][i]);
+      const index = dr+4 + 9*(dc+4);
+      note.textContent = prefix+'收到 '+senders.map(s => s+' 的 '+fromStage+' [256]').join('、')+
+        '。例如 '+sender+'→'+receiver+' 的位置差是 ('+dr+','+dc+')，one-hot 第 '+index+
+        ' 项为 1（从 0 开始）。投影成位置 [16] 后拼入 Key 与 Value 的输入。'+receiver+' 提供 Query，对这 '+senders.length+
+        ' 条消息分别加权。聚成 [128] 后，GRU 将 '+receiver+' 自己的 '+fromStage+' 更新为 '+toStage+' [256]。';
+    }
+  }
+  render();
+  return panel;
+}
+
+const examples = {obs:observationExample,variants:maskExample,gate:maskExample,request:()=>communicationExample(0),reply:()=>communicationExample(1)};
+select(flow[0]);
+</script>
+</body>
+</html>

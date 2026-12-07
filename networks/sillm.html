@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SILLM · 网络结构与张量流</title>
+<style>
+:root {
+  color-scheme:light; --paper:#edf1f6; --white:#fff; --ink:#182b43; --sub:#465c73;
+  --line:#cfd9e5; --accent:#006d77; --active:#daf3f1;
+  font-family:"Inter","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+}
+* { box-sizing:border-box }
+body { margin:0; background:var(--paper); color:var(--ink); line-height:1.6 }
+main { max-width:1100px; margin:auto; padding:clamp(14px,3vw,34px) }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(1.8rem,4vw,2.55rem); line-height:1.2; letter-spacing:-.04em }
+h2 { font-size:1.25rem; line-height:1.4 }
+p { color:var(--sub) }
+header p { margin-top:8px }
+button,select,input { font:inherit }
+button,select { border:1px solid var(--line); background:white; color:var(--ink); border-radius:7px; padding:6px 11px }
+button { cursor:pointer }
+button:hover:not(:disabled) { border-color:var(--accent) }
+button:disabled { opacity:.44; cursor:default }
+:focus-visible { outline:3px solid #418ca8; outline-offset:3px }
+.settings,.controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px }
+.settings { margin:17px 0 12px }
+.shape-notation { margin:12px 0; font-size:.9rem }
+.settings label { display:flex; align-items:center; gap:6px }
+.workspace { display:grid; grid-template-columns:minmax(0,2.05fr) minmax(0,1fr); gap:14px; align-items:start }
+.diagram,.inspector { background:var(--white); border:1px solid var(--line); border-radius:12px; overflow:hidden }
+.diagram svg { display:block; width:100%; height:auto; max-height:780px; margin:auto }
+.inspector { padding:16px }
+.inspector > p { margin-top:9px }
+.controls { margin-top:14px }
+.primary { background:var(--accent); border-color:var(--accent); color:white }
+.timeline { display:flex; gap:6px; flex-wrap:wrap; padding:12px 0 0 }
+.timeline button { width:33px; padding:2px; font-variant-numeric:tabular-nums }
+.timeline [aria-current="step"] { color:white; background:var(--accent); border-color:var(--accent) }
+.shape-readout { display:block; width:fit-content; max-width:100%; margin-top:10px; padding:5px 8px; background:#ebf5f6; border-radius:5px; color:#04535c; overflow-wrap:anywhere }
+code,.shape { font-family:ui-monospace,"Cascadia Code",monospace; font-variant-numeric:tabular-nums }
+.badge { color:var(--accent); font-size:.85rem; font-weight:650; margin-bottom:5px }
+svg .edge { fill:none; stroke:#8092a8; stroke-width:1.65; marker-end:url(#arrow) }
+svg .edge.active { stroke:var(--accent); stroke-width:3; marker-end:url(#arrow-active) }
+svg .node rect { stroke:#8c9db0; stroke-width:1; rx:7; fill:#f6f8fb }
+svg .node text { text-anchor:middle; fill:var(--ink); font-size:15px; font-weight:670 }
+svg .node .small { font-size:10.5px; font-weight:500; fill:var(--sub) }
+svg .node.input rect { fill:#eef6fd }
+svg .node.transformer rect { fill:#eef0fd; stroke:#999ecf }
+svg .node.output rect { fill:#eaf6f4 }
+svg .node.active rect { fill:var(--active); stroke:var(--accent); stroke-width:2.5 }
+svg .shape { fill:var(--sub); font-size:12px; paint-order:stroke; stroke:#fff; stroke-width:4px; stroke-linejoin:round }
+svg .shape.active { fill:#005d66; font-weight:750 }
+svg .packet { fill:#007681; stroke:white; stroke-width:1.8; pointer-events:none }
+svg .zone { fill:#fff; stroke:#c1cddd; stroke-width:1; stroke-dasharray:5 4; rx:10 }
+svg .zone-label { fill:#496079; font-size:11px }
+svg .node[role="button"] { cursor:pointer }
+svg .node[role="button"]:hover rect,svg .node[role="button"]:focus-visible rect { stroke:var(--accent); stroke-width:2.7; fill:var(--active) }
+dialog { width:min(780px,calc(100% - 24px)); max-height:calc(100% - 24px); padding:0; color:var(--ink); background:white; border:1px solid var(--line); border-radius:12px }
+dialog::backdrop { background:#172b46a0 }
+.modal-head { position:sticky; z-index:2; top:0; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 18px; background:white; border-bottom:1px solid var(--line) }
+.modal-body { padding:15px 18px 20px }
+.modal-body p + p { margin-top:8px }
+.modal-body .settings { margin-top:12px }
+.design { padding:8px 10px; margin-top:12px; background:#ebf5f6; border-radius:6px }
+.design strong { color:#04535c; margin-right:.5em }
+.example-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; align-items:start }
+.cell-readout { padding:10px; background:#f1f6fa; border-radius:6px; margin-top:7px }
+@media(max-width:560px) { .example-layout { grid-template-columns:1fr } }
+@media(max-width:830px) {
+  .workspace { grid-template-columns:minmax(0,1fr) }
+  .inspector { grid-row:1 }
+  .diagram svg { max-height:none }
+}
+.demo-grid { display:grid; grid-template-columns:repeat(11,minmax(0,1fr)); gap:2px; max-width:390px }
+.demo-grid button { min-width:0; padding:0; aspect-ratio:1; border-radius:3px; font:clamp(.53rem,1.1vw,.85rem) ui-monospace,monospace; background:#f0f5fa }
+.demo-grid .wall { background:#354b62; color:white }
+.demo-grid .active-cell { background:#d8f1ec }
+.demo-grid .ego { box-shadow:inset 0 0 0 2px var(--accent) }
+.demo-grid [aria-pressed="true"] { outline:2px solid var(--ink); z-index:1 }
+.shape-flow { margin:10px 0; background:#edf5fa; border-radius:6px; padding:7px 10px; color:#04535c }
+.steps { padding-left:22px; margin:10px 0 }
+.steps li + li { margin-top:7px }
+svg .node.shield rect { fill:#fff3df; stroke:#cba363 }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>SILLM 网络结构与张量流</h1>
+    <p>跟踪 agent A 的一次决策。沿箭头从下往上读，点击矩形查看形状与计算。</p>
+  </header>
+  <p class="shape-notation">视野为 11×11，形状省略批次轴。以启用 SSC 的推理路径为例。</p>
+  <div class="workspace">
+    <div class="diagram">
+      <svg viewBox="0 0 624 815" role="group" aria-labelledby="graph-title graph-description">
+        <title id="graph-title">SILLM 网络主干与张量形状</title>
+        <desc id="graph-description">观测分两路。左路编码 agent 并将邻居向量放回相对格子，右路用逐格卷积编码空间信息。两路相加，经 CNN 和动作头输出，交由 CS-PIBT 协调。</desc>
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8092a8"/></marker>
+          <marker id="arrow-active" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#006d77"/></marker>
+        </defs>
+        <rect class="zone" x="29" y="198" width="566" height="450"/>
+        <text class="zone-label" x="44" y="218">神经策略</text>
+
+        <path class="edge" data-flow="0" d="M312 751 V729 H164 V712"/>
+        <path class="edge" data-flow="0" d="M312 751 V729 H460 V712"/>
+        <path class="edge" data-flow="1" d="M164 666 V632"/>
+        <path class="edge" data-flow="1" d="M460 666 V632"/>
+        <path class="edge" data-flow="2" d="M164 588 V549"/>
+        <path class="edge" data-flow="3" d="M164 502 V474 H246 V457"/>
+        <path class="edge" data-flow="3" d="M460 588 V474 H378 V457"/>
+        <path class="edge" data-flow="4" d="M312 414 V383"/>
+        <path class="edge" data-flow="5" d="M312 338 V304"/>
+        <path class="edge" data-flow="6" d="M312 258 V237"/>
+        <path class="edge" data-flow="7" d="M312 198 V148"/>
+        <path class="edge" data-flow="8" d="M312 102 V54"/>
+
+        <g class="node input" data-module="obs" data-node="0"><rect x="197" y="751" width="230" height="47"/>
+          <text x="312" y="771">以当前位置为中心的观测</text><text class="small" x="312" y="787">5 个空间通道</text></g>
+        <g class="node input" data-module="o1" data-node="1"><rect x="55" y="666" width="218" height="46"/>
+          <text x="164" y="686">o¹ · 用于生成消息</text><text class="small" x="164" y="702">静态障碍 · 动态障碍 · 两个启发值</text></g>
+        <g class="node input" data-module="o2" data-node="1"><rect x="351" y="666" width="218" height="46"/>
+          <text x="460" y="686">o² · 本体的空间上下文</text><text class="small" x="460" y="702">静态障碍 · 动态障碍 · 目标</text></g>
+        <g class="node" data-module="encoder" data-node="2"><rect x="55" y="588" width="218" height="44"/>
+          <text x="164" y="615">共享 CNN 编码器</text></g>
+        <g class="node" data-module="pointwise" data-node="2"><rect x="351" y="588" width="218" height="44"/>
+          <text x="460" y="615">1×1 卷积</text></g>
+        <g class="node transformer" data-module="ssc" data-node="3"><rect x="55" y="502" width="218" height="47"/>
+          <text x="164" y="522">SSC · 空间通信</text><text class="small" x="164" y="539">把邻居向量放回相对格子</text></g>
+        <g class="node" data-module="add" data-node="4"><rect x="197" y="414" width="230" height="43"/>
+          <text x="312" y="440">逐格逐通道相加 ⊕</text></g>
+        <g class="node transformer" data-module="context" data-node="5"><rect x="197" y="338" width="230" height="45"/>
+          <text x="312" y="357">融合 CNN</text><text class="small" x="312" y="374">联合处理局部空间与邻居信息</text></g>
+        <g class="node" data-module="head" data-node="6"><rect x="197" y="258" width="230" height="46"/>
+          <text x="312" y="278">动作线性头</text><text class="small" x="312" y="294">输出五种动作的 logits</text></g>
+        <g class="node output" data-module="distribution" data-node="7"><rect x="197" y="198" width="230" height="39"/>
+          <text x="312" y="223">动作分布 → 首选动作</text></g>
+        <g class="node shield" data-module="pibt" data-node="8"><rect x="197" y="102" width="230" height="46"/>
+          <text x="312" y="130">CS-PIBT 碰撞协调</text></g>
+        <g class="node output" data-module="env" data-node="9"><rect x="197" y="10" width="230" height="44"/>
+          <text x="312" y="38">环境执行与目标更新</text></g>
+
+        <text class="shape" data-flow-label="1" x="176" y="655">[4, 11, 11]</text>
+        <text class="shape" data-flow-label="1" x="472" y="655">[3, 11, 11]</text>
+        <text class="shape" data-flow-label="2" x="176" y="575">[32] / agent</text>
+        <text class="shape" data-flow-label="3" x="61" y="486">[32, 11, 11]</text>
+        <text class="shape" data-flow-label="3" x="471" y="566">[32, 11, 11]</text>
+        <text class="shape" data-flow-label="4" x="325" y="404">[32, 11, 11]</text>
+        <text class="shape" data-flow-label="5" x="326" y="325">[32]</text>
+        <text class="shape" data-flow-label="6" x="326" y="251">[5]</text>
+        <text class="shape" data-flow-label="7" x="326" y="175">各 agent 的首选动作</text>
+        <text class="shape" data-flow-label="8" x="326" y="79">协调后的联合动作</text>
+        <circle id="packet-a" class="packet" r="6" visibility="hidden"/>
+        <circle id="packet-b" class="packet" r="6" visibility="hidden"/>
+      </svg>
+    </div>
+    <aside class="inspector" aria-label="当前阶段说明">
+      <p class="badge" id="stage-number"></p>
+      <h2 id="stage-title"></h2>
+      <code class="shape-readout" id="stage-shape"></code>
+      <p id="stage-description"></p>
+      <div class="controls">
+        <button id="prev">上一步</button><button id="next">下一步</button><button id="play" class="primary">播放</button>
+      </div>
+      <div class="timeline" id="timeline" aria-label="跳到指定阶段"></div>
+    </aside>
+  </div>
+  <dialog id="module-dialog" aria-labelledby="module-title">
+    <div class="modal-head"><h2 id="module-title"></h2><button id="close-module" autofocus>关闭</button></div>
+    <div id="module-body" class="modal-body"></div>
+  </dialog>
+</main>
+<script>
+"use strict";
+const stages=[
+  ["观测分流","[5, 11, 11] → [4, 11, 11] 和 [3, 11, 11]","障碍和占用被两路共用。左路再取两个启发值，右路再取目标位置。"],
+  ["两路编码","[4, 11, 11] → [32]；[3, 11, 11] → [32, 11, 11]","左路每个 agent 输出一个待通信向量。右路的 1×1 卷积为 A 窗口中的每个格子编码。"],
+  ["按坐标安放邻居向量","多个 [32] → [32, 11, 11]","每个邻居占据一个空间格。同一向量如果来自不同方位，会出现在不同槽位。"],
+  ["融合通信和本体信息","两个 [32, 11, 11] → [32, 11, 11]","两个张量使用 A 的同一局部坐标系，对应格子和通道直接相加。"],
+  ["读取融合窗口","[32, 11, 11] → [32]","再用 CNN 处理整个局部窗口，为 A 产生包含邻居空间信息的向量。"],
+  ["输出动作分数","[32] → [5]","线性层为五种候选动作各输出一个分数。"],
+  ["获得首选动作","[5] → [5] → 一个动作 ID","屏蔽非法动作，形成离散分布，再选择这个 agent 的首选动作。"],
+  ["协调首选动作","各 agent 首选动作 → 联合动作","CS-PIBT 优先尝试模型给出的动作；其他候选沿用 PIBT 的排序。"],
+  ["执行一步","联合动作 → 下一时刻","环境更新位置。完成当前任务的 agent 会收到新目标，随后重新观测。"]
+];
+const flow=text=>'<p class="shape-flow"><code>'+text+'</code></p>';
+const design=text=>'<p class="design"><strong>设计缘由</strong>'+text+'</p>';
+const steps=rows=>'<ol class="steps">'+rows.map(([title,detail])=>'<li><strong>'+title+'</strong> '+detail+'</li>').join("")+'</ol>';
+const byId=id=>document.getElementById(id);
+const nodes=[...document.querySelectorAll("[data-module]")];
+const edges=[...document.querySelectorAll("[data-flow]")];
+const labels=[...document.querySelectorAll("[data-flow-label]")];
+const packets=[byId("packet-a"),byId("packet-b")];
+const body=byId("module-body"), dialog=byId("module-dialog");
+const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
+
+const view={channel:0,cell:62};
+const mapSize=17, ego=[8,8], goal=[8,12];
+const walls=new Set(["4,7","5,7","6,7","7,7","9,9","10,9","11,9","12,9","8,11","6,12"]);
+const agents=[
+  {name:"A",position:ego,feature:[0.3,0.6,0.1,0.2]},
+  {name:"B",position:[8,10],feature:[0.8,0.1,0.3,0.5]},
+  {name:"C",position:[6,9],feature:[0.2,0.7,0.4,0.2]}
+];
+const directions=[[0,1],[0,-1],[1,0],[-1,0]];
+const field=new Map([[goal.join(),0]]), queue=[goal];
+for(let i=0;i<queue.length;i++){
+  const [r,c]=queue[i];
+  for(const [dr,dc] of directions){
+    const pos=[r+dr,c+dc], key=pos.join();
+    if(pos.every(n=>n>=0&&n<mapSize)&&!walls.has(key)&&!field.has(key)){
+      field.set(key,field.get(queue[i].join())+1);
+      queue.push(pos);
+    }
+  }
+}
+const channels=["静态障碍","动态障碍","目标位置","绝对启发值","相对启发值"];
+function cell(index){
+  const row=Math.floor(index/11), col=index%11, pos=[ego[0]+row-5,ego[1]+col-5], key=pos.join();
+  return {row,col,key,offset:[row-5,col-5], wall:walls.has(key),
+    agent:agents.find(a=>a.position.join()===key),target:key===goal.join(),distance:field.get(key)};
+}
+function obsValue(c,channel){
+  if(channel===0)return String(Number(c.wall));
+  if(channel===1)return String(Number(c.agent!==undefined&&c.agent.name!=="A"));
+  if(channel===2)return String(Number(c.target));
+  if(c.distance===undefined)return "—";
+  return (channel===3?c.distance/(2*mapSize):(c.distance-field.get(ego.join()))/22).toFixed(2);
+}
+function sscValue(c){
+  return c.agent ? c.agent.feature : [-1,-1,-1,-1];
+}
+function cellDetail(index,kind){
+  const c=cell(index), {row,col}=c, offset="("+c.offset.join(", ")+")";
+  if(kind==="ssc") {
+    const f=sscValue(c);
+    return "<strong>相对位置 "+offset+" → 通信格 ("+row+", "+col+")</strong>"+
+      "<p>"+(c.agent ? "把 "+c.agent.name+" 的 [32] 写入这里。" : "这里没有收到 agent 向量，32 个通道用 −1 填充。")+"</p>"+
+      "<code>O³[:, "+row+", "+col+"] = ["+f.join(", ")+", …]</code>";
+  }
+  const value=obsValue(c,view.channel);
+  const d=c.distance, d0=field.get(ego.join());
+  const formula=view.channel===3&&d!==undefined?d+" ÷ (17 + 17) ≈ "+value:
+    view.channel===4&&d!==undefined?"("+d+" − "+d0+") ÷ (11 + 11) ≈ "+value:value;
+  return "<strong>视野格 ("+row+", "+col+") · "+channels[view.channel]+"</strong><p><code>"+formula+"</code></p>";
+}
+function grid(kind){
+  return '<div class="demo-grid" aria-label="A 的 11×11 局部窗口">'+Array.from({length:121},(_,i)=>{
+    const c=cell(i), s=c.agent?.name;
+    const active=kind==="ssc"?Boolean(s):obsValue(c,view.channel)==="1";
+    const value=kind==="ssc"?(s??(c.wall?"#":"·")):obsValue(c,view.channel);
+    return '<button data-cell="'+i+'" data-kind="'+kind+'" aria-pressed="'+(view.cell===i)+'" aria-label="相对格 '+c.offset.join(", ")+'，'+value+'" class="'+
+      (c.wall?"wall ":active?"active-cell ":"")+(i===60?"ego":"")+'">'+value+'</button>';
+  }).join("")+'</div>';
+}
+function observation(){
+  return "<p>以 A 为中心取 11×11 的窗口。这个示例用无权最短路来计算启发值，可以切换查看五个通道。</p>"+
+    '<div class="settings"><label>通道 <select id="channel">'+channels.map((name,i)=>'<option value="'+i+'" '+(i===view.channel?"selected":"")+'>'+name+'</option>').join("")+
+    '</select></label></div><div class="example-layout">'+grid("obs")+
+    '<div><div id="cell-detail" class="cell-readout">'+cellDetail(view.cell,"obs")+
+    '</div><p>绝对值用地图高与宽之和归一化。相对值先减中心，再除以窗口高与宽之和。图中用「—」标记障碍格的启发值。</p></div></div>'+
+    flow("[5, 11, 11] → o¹ [4, 11, 11] + o² [3, 11, 11]");
+}
+function communication(){
+  return steps([
+    ["收邻居向量。","B、C 各自先用同一个 CNN 编码自己的窗口，得到各自的 <code>[32]</code> 向量。A 只收视野内的通信向量。"],
+    ["把向量放回相对位置。","以 A 为中心，B 在右侧两格，就把 B 的完整向量写入 <code>O³[:, 5, 7]</code>。"],
+    ["得到通信栅格。","每个格子都有 32 个通道。示意图用 −1 填空位，点击格子能看到对应向量。"]
+  ])+flow("多个 [32] → [32, 11, 11]")+
+    '<div class="example-layout">'+grid("ssc")+'<div><div id="cell-detail" class="cell-readout">'+cellDetail(view.cell,"ssc")+
+    '</div><p>数值为示意，只显示向量的前四个元素。</p></div></div>'+
+    design("保留邻居的精确方位，使后续 CNN 能区分来自不同格子的消息。");
+}
+const modules={
+  obs:["以当前位置为中心的观测",observation],
+  o1:["o¹ · 为 agent 生成可通信的向量",()=>"<p>每个 agent 都取自己的窗口，保留静态障碍、动态障碍、绝对启发值与相对启发值。绝对值表达离目标有多远，相对值表达在这个窗口内往哪些格子移动会改变启发值。</p>"+flow("4 个空间通道 → [4, 11, 11]")+
+    design("将不同全局引导统一成同样的两个局部通道，网络用同一输入格式接收目标距离与方向线索。")],
+  o2:["o² · 保留本体的空间上下文",()=>"<p>A 的静态障碍、动态障碍和目标位置仍按格排列。障碍和占用两个通道与 o¹ 共用，第三个通道描述 A 的目标。</p>"+flow("3 个空间通道 → [3, 11, 11]")],
+  encoder:["共享 CNN 编码器",()=>steps([
+    ["读入单个 agent 的四通道窗口。","这一模块对 A、B、C 使用相同参数。"],
+    ["空间维度逐层缩小。","五次无填充 3×3 卷积，边长依次为 11 → 9 → 7 → 5 → 3 → 1。"],
+    ["压成通信向量。","把 [32, 1, 1] 摊平为 [32]。"]
+  ])+flow("[4, 11, 11] → [32, 1, 1] → [32]")],
+  pointwise:["1×1 卷积",()=>"<p>同一格的障碍、占用和目标三个标量，通过共享的通道投影变成 32 维。每个格子独立计算，11×11 的位置网格保持不变。</p>"+flow("[3, 11, 11] → [32, 11, 11]")],
+  ssc:["SSC · 空间通信",communication],
+  add:["逐格逐通道相加",()=>steps([
+    ["对齐坐标。","空间特征与通信特征都以 A 为中心，因此两者的第 (5, 7) 格都对应 A 右侧两格。"],
+    ["融合对应通道。","把该格的上下文向量和通信向量的对应元素相加。"]
+  ])+flow("[32, 11, 11] + [32, 11, 11] → [32, 11, 11]")+
+    '<p class="cell-readout">继续看 B 所在格 (5, 7)。假设这一格的空间向量前四维为 [0.1, 0.4, −0.2, 0.3]，与 B 在 SSC 中的 [0.8, 0.1, 0.3, 0.5] 相加，得到 [0.9, 0.5, 0.1, 0.8]。</p>'+
+    "<p>在批量实现中，可以先编码共享空间栅格，将投影后的 agent 向量按其全图位置加进去，再裁剪 A 的窗口。结构图用局部通信栅格展示相对位置关系。</p>"],
+  context:["融合 CNN",()=>steps([
+    ["读入已经对齐的窗口。","每个格子保留了自己的空间特征，也可能含有一个邻居的消息。"],
+    ["再次用卷积压缩空间维度。","边长 11 → 9 → 7 → 5 → 3 → 1，得到 A 的 [32] 上下文向量。"],
+    ["合回 A 自身信息。","启用的通信块还会把 A 原向量经过投影后以残差方式加回，再做激活和归一化。"]
+  ])+flow("[32, 11, 11] → [32]")],
+  head:["动作线性头",()=>"<p>将该 agent 的 32 维特征投影到五种动作的分数。每个 agent 使用相同的线性头。</p>"+flow("[32] → [5] logits")],
+  distribution:["动作分布与首选动作",()=>"<p>用环境给出的动作掩码压低非法动作分数，再构造五类离散分布。评估时取最大概率动作作为首选；启用探索时按分布采样。</p>"+flow("[5] logits → [5] 概率 → 一个动作 ID")],
+  pibt:["CS-PIBT 碰撞协调",()=>steps([
+    ["优先尝试神经策略的首选动作。","其余候选按原 PIBT 的规则排序。"],
+    ["必要时协调其他 agent。","按优先级安排动作，遇到占用时递归让位或回退。首选动作已经不冲突时可原样执行。"]
+  ])+design("直接独立执行策略输出可能相撞。仅把冲突动作改成等待会带来不必要的停顿，也可能让冲突反复出现。")],
+  env:["环境执行与目标更新",()=>"<p>环境执行协调后的联合动作。到达目标的 agent 会接到新的任务目标，再构造下一时间步的局部观测和引导信息。</p>"]
+};
+let step=0, timer=null, animation=null;
+
+function stopAnimation(){
+  if(animation!==null) cancelAnimationFrame(animation);
+  animation=null;
+  packets.forEach(packet=>packet.setAttribute("visibility","hidden"));
+}
+function animate(activeEdges){
+  stopAnimation();
+  if(reducedMotion.matches) return;
+  const tracks=activeEdges.map(path=>({path,length:path.getTotalLength()}));
+  let start;
+  function frame(time){
+    start ??= time;
+    const progress=Math.min(1,(time-start)/650);
+    tracks.forEach(({path,length},i)=>{
+      const pos=path.getPointAtLength(progress*length);
+      const packet=packets[i];
+      packet.setAttribute("cx",pos.x);
+      packet.setAttribute("cy",pos.y);
+      packet.setAttribute("visibility","visible");
+    });
+    animation=progress<1?requestAnimationFrame(frame):null;
+    if(animation===null) packets.forEach(packet=>packet.setAttribute("visibility","hidden"));
+  }
+  animation=requestAnimationFrame(frame);
+}
+function show(index,motion=true){
+  step=Math.max(0,Math.min(stages.length-1,index));
+  const [title,shape,description]=stages[step];
+  const activeEdges=edges.filter(el=>Number(el.dataset.flow)===step);
+  edges.forEach(el=>el.classList.toggle("active",activeEdges.includes(el)));
+  labels.forEach(el=>el.classList.toggle("active",Number(el.dataset.flowLabel)===step));
+  nodes.forEach(el=>{
+    const n=Number(el.dataset.node);
+    el.classList.toggle("active",n===step||n===step+1);
+  });
+  byId("stage-number").textContent="步骤 "+(step+1)+" / "+stages.length;
+  byId("stage-title").textContent=title;
+  byId("stage-shape").textContent=shape;
+  byId("stage-description").textContent=description;
+  byId("prev").disabled=step===0;
+  byId("next").disabled=step===stages.length-1;
+  [...byId("timeline").children].forEach((button,i)=>{
+    if(i===step) button.setAttribute("aria-current","step");
+    else button.removeAttribute("aria-current");
+  });
+  if(motion) animate(activeEdges);
+}
+function pause(){
+  if(timer!==null) clearInterval(timer);
+  timer=null;
+  byId("play").textContent="播放";
+}
+function seek(index){pause();show(index);}
+stages.forEach(([title],i)=>{
+  const button=document.createElement("button");
+  button.textContent=i+1;
+  button.setAttribute("aria-label",title);
+  button.addEventListener("click",()=>seek(i));
+  byId("timeline").append(button);
+});
+byId("prev").onclick=()=>seek(step-1);
+byId("next").onclick=()=>seek(step+1);
+byId("play").onclick=()=>{
+  if(timer!==null){pause();return;}
+  show(step===stages.length-1?0:step);
+  byId("play").textContent="暂停";
+  timer=setInterval(()=>{
+    show(step+1);
+    if(step===stages.length-1) pause();
+  },1550);
+};
+let currentModule=null;
+function renderModule(){
+  const [title,display]=modules[currentModule];
+  byId("module-title").textContent=title;
+  body.innerHTML=display();
+}
+function openModule(node){
+  pause();
+  stopAnimation();
+  currentModule=node.dataset.module;
+  renderModule();
+  dialog.showModal();
+}
+nodes.forEach(node=>{
+  node.setAttribute("role","button");
+  node.setAttribute("tabindex","0");
+  node.setAttribute("aria-haspopup","dialog");
+  node.setAttribute("aria-label",modules[node.dataset.module][0]+"，查看计算");
+  node.addEventListener("click",()=>openModule(node));
+  node.addEventListener("keydown",event=>{
+    if(event.key!=="Enter"&&event.key!==" ") return;
+    event.preventDefault();
+    openModule(node);
+  });
+});
+body.addEventListener("change",event=>{
+  if(event.target.id!=="channel") return;
+  view.channel=Number(event.target.value);
+  renderModule();
+  byId("channel").focus();
+});
+body.addEventListener("click",event=>{
+  const target=event.target.closest("[data-cell]");
+  if(!target) return;
+  view.cell=Number(target.dataset.cell);
+  body.querySelector('[data-cell][aria-pressed="true"]')?.setAttribute("aria-pressed","false");
+  target.setAttribute("aria-pressed","true");
+  byId("cell-detail").innerHTML=cellDetail(view.cell,target.dataset.kind);
+});
+byId("close-module").onclick=()=>dialog.close();
+show(0,false);
+</script>
+</body>
+</html>

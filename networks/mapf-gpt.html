@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAPF-GPT · 网络结构与张量流</title>
+<style>
+:root {
+  color-scheme:light; --paper:#edf1f6; --white:#fff; --ink:#182b43; --sub:#465c73;
+  --line:#cfd9e5; --accent:#006d77; --active:#daf3f1;
+  font-family:"Inter","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+}
+* { box-sizing:border-box }
+body { margin:0; background:var(--paper); color:var(--ink); line-height:1.6 }
+main { max-width:1100px; margin:auto; padding:clamp(14px,3vw,34px) }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(1.8rem,4vw,2.55rem); line-height:1.2; letter-spacing:-.04em }
+h2 { font-size:1.25rem; line-height:1.4 }
+p { color:var(--sub) }
+header p { margin-top:8px }
+a { color:#175984 }
+button,select,input { font:inherit }
+button,select { border:1px solid var(--line); background:white; color:var(--ink); border-radius:7px; padding:6px 11px }
+button { cursor:pointer }
+button:hover:not(:disabled) { border-color:var(--accent) }
+button:disabled { opacity:.44; cursor:default }
+:focus-visible { outline:3px solid #418ca8; outline-offset:3px }
+.settings,.controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px }
+.settings { margin:17px 0 12px }
+.shape-notation { margin:12px 0; font-size:.9rem }
+.settings label { display:flex; align-items:center; gap:6px }
+.workspace { display:grid; grid-template-columns:minmax(0,2.05fr) minmax(0,1fr); gap:14px; align-items:start }
+.diagram,.inspector { background:var(--white); border:1px solid var(--line); border-radius:12px; overflow:hidden }
+.diagram svg { display:block; width:100%; height:auto; max-height:780px; margin:auto }
+.inspector { padding:16px }
+.inspector > p { margin-top:9px }
+.controls { margin-top:14px }
+.primary { background:var(--accent); border-color:var(--accent); color:white }
+.timeline { display:flex; gap:6px; flex-wrap:wrap; padding:12px 0 0 }
+.timeline button { width:33px; padding:2px; font-variant-numeric:tabular-nums }
+.timeline [aria-current="step"] { color:white; background:var(--accent); border-color:var(--accent) }
+.shape-readout { display:block; width:fit-content; max-width:100%; margin-top:10px; padding:5px 8px; background:#ebf5f6; border-radius:5px; color:#04535c; overflow-wrap:anywhere }
+code,.shape { font-family:ui-monospace,"Cascadia Code",monospace; font-variant-numeric:tabular-nums }
+.detail { border-top:1px solid var(--line); padding-top:10px; font-size:.88rem }
+.badge { color:var(--accent); font-size:.85rem; font-weight:650; margin-bottom:5px }
+svg .edge { fill:none; stroke:#8092a8; stroke-width:1.65; marker-end:url(#arrow) }
+svg .edge.active { stroke:var(--accent); stroke-width:3; marker-end:url(#arrow-active) }
+svg .node rect { stroke:#8c9db0; stroke-width:1; rx:7; fill:#f6f8fb }
+svg .node text { text-anchor:middle; fill:var(--ink); font-size:15px; font-weight:670 }
+svg .node .small { font-size:10.5px; font-weight:500; fill:var(--sub) }
+svg .node.input rect { fill:#eef6fd }
+svg .node.transformer rect { fill:#eef0fd; stroke:#999ecf }
+svg .node.output rect { fill:#eaf6f4 }
+svg .node.active rect { fill:var(--active); stroke:var(--accent); stroke-width:2.5 }
+svg .shape { fill:var(--sub); font-size:12px; paint-order:stroke; stroke:#fff; stroke-width:4px; stroke-linejoin:round }
+svg .shape.active { fill:#005d66; font-weight:750 }
+svg .packet { fill:#007681; stroke:white; stroke-width:1.8; pointer-events:none }
+svg .zone { fill:#fff; stroke:#c1cddd; stroke-width:1; stroke-dasharray:5 4; rx:10 }
+svg .zone-label { fill:#496079; font-size:11px }
+svg .node[role="button"] { cursor:pointer }
+svg .node[role="button"]:hover rect,svg .node[role="button"]:focus-visible rect { stroke:var(--accent); stroke-width:2.7; fill:var(--active) }
+dialog { width:min(780px,calc(100% - 24px)); max-height:calc(100% - 24px); padding:0; color:var(--ink); background:white; border:1px solid var(--line); border-radius:12px }
+dialog::backdrop { background:#172b46a0 }
+.modal-head { position:sticky; z-index:2; top:0; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 18px; background:white; border-bottom:1px solid var(--line) }
+.modal-body { padding:15px 18px 20px }
+.modal-body p + p { margin-top:8px }
+.modal-body .settings { margin-top:12px }
+.design { padding:8px 10px; margin-top:12px; background:#ebf5f6; border-radius:6px }
+.design strong { color:#04535c; margin-right:.5em }
+.calc { margin:12px 0; padding:0; list-style:none; display:grid; gap:7px }
+.calc li { padding:8px 11px; border:1px solid var(--line); border-radius:6px }
+.calc code { display:block; color:#04535c; overflow-wrap:anywhere }
+.example-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; align-items:start }
+.cost-grid { display:grid; grid-template-columns:repeat(11,minmax(0,1fr)); gap:2px }
+.cost-grid button { min-width:0; padding:0; aspect-ratio:1; border-radius:3px; font:clamp(.57rem,1.2vw,.85rem) ui-monospace,monospace; background:#f0f5fa }
+.cost-grid .nearer { background:#dff2e9 }
+.cost-grid .farther { background:#fff1de }
+.cost-grid .wall { background:#354b62; color:white }
+.cost-grid .center { box-shadow:inset 0 0 0 2px var(--accent) }
+.cost-grid [aria-pressed="true"] { outline:2px solid var(--ink); z-index:1 }
+.global-grid { grid-template-columns:repeat(17,minmax(0,1fr)) }
+.global-grid span { display:grid; place-items:center; aspect-ratio:1; font:clamp(.48rem,1vw,.72rem) ui-monospace,monospace; background:#f0f5fa }
+.global-grid .window { background:#dff2e9 }
+.global-grid .wall { background:#354b62; color:white }
+.global-grid .goal { box-shadow:inset 0 0 0 2px #8b5a19 }
+.cell-readout { padding:10px; background:#f1f6fa; border-radius:6px; margin-top:7px }
+.token-groups { display:flex; gap:6px; flex-wrap:wrap; margin:9px 0 }
+.token-groups span { padding:5px 8px; background:#ebf5f6; border-radius:5px }
+.example-table { border-collapse:collapse; width:100%; margin:10px 0 }
+.example-table th,.example-table td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--line) }
+.table-scroll { overflow:auto }
+@media(max-width:560px) { .example-layout { grid-template-columns:1fr } }
+@media(max-width:830px) {
+  .workspace { grid-template-columns:minmax(0,1fr) }
+  .inspector { grid-row:1 }
+  .diagram svg { max-height:none }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>MAPF-GPT 网络结构与张量流</h1>
+    <p>从下往上读。播放时跟踪箭头，点击任意矩形查看输入与内部计算。</p>
+  </header>
+  <p class="shape-notation">单个 agent 的一次前向，省略批次轴。D 是隐藏宽度，H 是注意力头数，L 是层数。</p>
+  <div class="workspace">
+    <div class="diagram">
+      <svg viewBox="0 0 590 701" role="img" aria-labelledby="graph-title graph-description">
+        <title id="graph-title">MAPF-GPT 网络主干与张量形状</title>
+        <desc id="graph-description">从底部代价图与 agent 记录开始，拼接 token，加入位置编码，经过 Transformer、动作读出、softmax 与采样。</desc>
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#8092a8"/>
+          </marker>
+          <marker id="arrow-active" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#006d77"/>
+          </marker>
+        </defs>
+        <rect class="zone" x="110" y="206" width="447" height="337"/>
+        <text class="zone-label" x="123" y="225">神经网络</text>
+
+        <path class="edge" data-flow="0" d="M138 637 V610 H228 V593"/>
+        <path class="edge" data-flow="0" d="M452 637 V610 H320 V593"/>
+        <path class="edge" data-flow="1" d="M274 550 V522"/>
+        <path class="edge" data-flow="2" d="M274 478 V447"/>
+        <path class="edge" data-flow="2" d="M435 426 H386"/>
+        <path class="edge" data-flow="3" d="M274 406 V372"/>
+        <path class="edge" data-flow="4" d="M274 306 V279"/>
+        <path class="edge" data-flow="5" d="M274 234 V188"/>
+        <path class="edge" data-flow="6" d="M274 145 V114"/>
+        <path class="edge" data-flow="7" d="M274 72 V43"/>
+
+        <g class="node input" data-node="0" data-module="cost"><rect x="34" y="637" width="207" height="48"/>
+          <text x="138" y="657">局部 cost-to-go</text><text class="small" x="138" y="673">11 × 11 格子</text></g>
+        <g class="node input" data-node="0" data-module="agents"><rect x="337" y="637" width="228" height="48"/>
+          <text x="451" y="657">可见 agent 的记录</text><text class="small" x="451" y="673">最多 13 个槽，包括自身</text></g>
+        <g class="node input" data-node="1" data-module="tokens"><rect x="162" y="550" width="224" height="43"/>
+          <text x="274" y="568">Token 化与拼接</text><text class="small" x="274" y="584">121 + 130 + 5 = 256</text></g>
+        <g class="node" data-node="2" data-module="embedding"><rect x="162" y="478" width="224" height="44"/>
+          <text x="274" y="505">Token Embedding</text></g>
+        <g class="node" data-node="3" data-module="add"><rect x="162" y="406" width="224" height="41"/>
+          <text x="274" y="431">加上位置向量 ⊕</text></g>
+        <g class="node" data-node="3" data-module="position"><rect x="435" y="405" width="107" height="42"/>
+          <text class="small" x="488" y="430">位置 Embedding</text></g>
+        <g class="node transformer" data-node="4" data-module="transformer"><rect x="153" y="306" width="242" height="66"/>
+          <text x="274" y="335">Transformer Block × L</text>
+          <text class="small" x="274" y="354">Self-Attention · MLP · 残差</text></g>
+        <g class="node" data-node="5" data-module="readout"><rect x="162" y="234" width="224" height="45"/>
+          <text x="274" y="254">动作读出</text><text class="small" x="274" y="270">取最后位置 · 投影 · 保留动作项</text></g>
+        <g class="node output" data-node="6" data-module="softmax"><rect x="162" y="145" width="224" height="43"/>
+          <text x="274" y="172">Softmax</text></g>
+        <g class="node output" data-node="7" data-module="sample"><rect x="162" y="72" width="224" height="42"/>
+          <text x="274" y="98">按概率采样</text></g>
+        <g class="node output" data-node="8" data-module="action"><rect x="162" y="9" width="224" height="34"/>
+          <text x="274" y="31">该 agent 的下一步动作</text></g>
+
+        <text class="shape" data-shape="map" data-flow-label="0" x="42" y="624"></text>
+        <text class="shape" data-shape="agents" data-flow-label="0" x="463" y="624"></text>
+        <text class="shape" data-shape="tokens" data-flow-label="1" x="290" y="541"></text>
+        <text class="shape" data-shape="state" data-flow-label="2" x="290" y="468"></text>
+        <text class="shape" data-shape="positions" data-flow-label="2" x="420" y="394"></text>
+        <text class="shape" data-shape="state" data-flow-label="3" x="290" y="393"></text>
+        <text class="shape" data-shape="state" data-flow-label="4" x="290" y="298"></text>
+        <text class="shape" data-shape="scores" data-flow-label="5" x="290" y="214"></text>
+        <text class="shape" data-shape="scores" data-flow-label="6" x="290" y="135"></text>
+        <text class="shape" data-shape="actions" data-flow-label="7" x="290" y="61"></text>
+
+        <circle id="packet-a" class="packet" r="6" visibility="hidden"/>
+        <circle id="packet-b" class="packet" r="6" visibility="hidden"/>
+      </svg>
+    </div>
+    <aside class="inspector" aria-label="当前阶段说明">
+      <p class="badge" id="stage-number"></p>
+      <h2 id="stage-title"></h2>
+      <code class="shape-readout" id="stage-shape"></code>
+      <p id="stage-description"></p>
+      <p class="detail" id="stage-detail"></p>
+      <div class="controls">
+        <button id="prev">上一步</button><button id="next">下一步</button><button id="play" class="primary">播放</button>
+      </div>
+      <div class="timeline" id="timeline" aria-label="跳到指定阶段"></div>
+    </aside>
+  </div>
+  <dialog id="module-dialog" aria-labelledby="module-title">
+    <div class="modal-head"><h2 id="module-title"></h2><button id="close-module" autofocus>关闭</button></div>
+    <div id="module-body" class="modal-body"></div>
+  </dialog>
+</main>
+<script>
+"use strict";
+
+const stages = [
+  {title:"构造局部输入", shape:"[11, 11] + [13, 10]", description:"每条观测包含本体的代价窗口，以及本体和附近 agent 的记录。每个 agent 槽有 10 个字段。", detail:"两个输入分支在预处理阶段构造。缺席的 agent 槽填空。"},
+  {title:"拼成 token 序列", shape:"[11, 11] + [13, 10] → [256]", description:"摊平并拼接 121 个格子、130 个 agent 字段，再补 5 个空位。", detail:"256 个槽位共同编码这一个 agent 在当前时间步的观测。"},
+  {title:"Token Embedding", shape:"[256] → [256, D]", description:"把每个整数 ID 查表变成 D 维向量。", detail:"同一个 ID 出现在不同位置时，这一步查出的向量相同。"},
+  {title:"叠加位置 Embedding", shape:"[256, D] + [256, D] → [256, D]", description:"在每个槽位加上对应的位置向量。", detail:"相加后，序列长度与向量宽度保持不变。"},
+  {title:"Transformer 主干", shape:"[256, D] → [256, D]", description:"多层 block 依次更新每个 token 的表示。Self-Attention 在同一条观测的 token 间混合信息，MLP 逐 token 变换特征。", detail:"形状保持一致。邻居作为本次观测里的字段参与注意力。"},
+  {title:"读出动作 logits", shape:"[256, D] → [5]", description:"取最后一个槽位的表示，经过投影并保留五个动作项。", detail:"投影先得到词表分数，再屏蔽动作之外的项。图中的 5 维是有效动作维度。"},
+  {title:"把 logits 变成概率", shape:"[5] → [5]", description:"在动作轴上做 softmax。得到等待、上、下、左、右五种动作的概率。", detail:"五项概率之和为 1。"},
+  {title:"按概率选出动作", shape:"[5] → 标量", description:"从这条分布采样一个动作，作为该 agent 当前时间步的决策。", detail:"这里画到策略输出，之后由环境执行动作并更新观测。"}
+];
+const $ = id => document.getElementById(id);
+const edges = [...document.querySelectorAll("[data-flow]")];
+const labels = [...document.querySelectorAll("[data-flow-label]")];
+const nodes = [...document.querySelectorAll("[data-node]")];
+const packets = [$("packet-a"),$("packet-b")];
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let step = 0;
+let playback = null;
+let animation = null;
+
+const tensorShapes = {
+  map:"[11, 11]", agents:"[13, 10]", tokens:"[256]", state:"[256, D]",
+  positions:"[256, D]", scores:"[5]", actions:"标量"
+};
+labels.forEach(label => {label.textContent=tensorShapes[label.dataset.shape];});
+function animate(activeEdges) {
+  if (animation !== null) cancelAnimationFrame(animation);
+  animation = null;
+  packets.forEach(packet => packet.setAttribute("visibility","hidden"));
+  if (reducedMotion.matches) return;
+  const tracks = activeEdges.map(path => ({path, length:path.getTotalLength()}));
+  let start;
+  function draw(time) {
+    start ??= time;
+    const progress = Math.min(1,(time-start)/650);
+    tracks.forEach(({path,length},i) => {
+      const point = path.getPointAtLength(progress*length);
+      const packet = packets[i];
+      packet.setAttribute("cx",point.x);
+      packet.setAttribute("cy",point.y);
+      packet.setAttribute("visibility","visible");
+    });
+    animation = progress < 1 ? requestAnimationFrame(draw) : null;
+    if (animation === null) packets.forEach(packet => packet.setAttribute("visibility","hidden"));
+  }
+  animation = requestAnimationFrame(draw);
+}
+function show(index, motion=true) {
+  step = Math.max(0,Math.min(stages.length-1,index));
+  const info = stages[step];
+  const activeEdges = edges.filter(el => Number(el.dataset.flow)===step);
+  edges.forEach(el => el.classList.toggle("active",activeEdges.includes(el)));
+  labels.forEach(el => el.classList.toggle("active",Number(el.dataset.flowLabel)===step));
+  nodes.forEach(el => {
+    const number=Number(el.dataset.node);
+    el.classList.toggle("active",number===step || number===step+1);
+  });
+  $("stage-number").textContent = `步骤 ${step+1} / ${stages.length}`;
+  $("stage-title").textContent = info.title;
+  $("stage-shape").textContent = info.shape;
+  $("stage-description").textContent = info.description;
+  $("stage-detail").textContent = info.detail;
+  $("prev").disabled = step===0;
+  $("next").disabled = step===stages.length-1;
+  [...$("timeline").children].forEach((button,i) => {
+    if (i===step) button.setAttribute("aria-current","step");
+    else button.removeAttribute("aria-current");
+  });
+  if (motion) animate(activeEdges);
+}
+function pause() {
+  if (playback !== null) clearInterval(playback);
+  playback = null;
+  $("play").textContent = "播放";
+}
+function seek(index) { pause(); show(index); }
+
+stages.forEach((info,i) => {
+  const button=document.createElement("button");
+  button.textContent=String(i+1);
+  button.setAttribute("aria-label",info.title);
+  button.addEventListener("click",()=>seek(i));
+  $("timeline").append(button);
+});
+$("prev").onclick=()=>seek(step-1);
+$("next").onclick=()=>seek(step+1);
+$("play").onclick=()=>{
+  if (playback!==null) { pause(); return; }
+  show(step===stages.length-1 ? 0 : step);
+  $("play").textContent="暂停";
+  playback=setInterval(()=>{
+    show(step+1);
+    if (step===stages.length-1) pause();
+  },1550);
+};
+const moduleDialog = $("module-dialog");
+const moduleBody = $("module-body");
+const sequenceShape = tensorShapes.state;
+const code = value => "<code>"+value+"</code>";
+const design = text => '<p class="design"><strong>设计缘由</strong>'+text+'</p>';
+function calc(steps) {
+  return '<ol class="calc">'+steps.map(([label,expression])=>
+    "<li>"+label+code(expression)+"</li>").join("")+"</ol>";
+}
+
+const demoSize = 17;
+const demoAgents = [
+  {pos:[7,6], goal:[7,14], past:"· → → ↑ →"},
+  {pos:[7,7], goal:[3,5], past:"· ↑ ← ↑ ↑"},
+  {pos:[8,10],goal:[13,11],past:"· ↓ → → ↓"},
+  {pos:[10,6],goal:[13,4],past:"· ↓ ← ↓ ←"},
+  {pos:[9,8], goal:[5,12],past:"· ↑ ↑ → ↑"}
+];
+const demoWalls = new Set([
+  ...[3,4,5,6,8,9,10,11,12,13].map(row=>[row,9].join()),
+  "5,4","5,5","6,4","10,4","11,4","11,5","4,12","4,13"
+]);
+const neighborSteps = [[-1,0],[1,0],[0,-1],[0,1]];
+function distancesFrom(goal) {
+  const distances = new Map([[goal.join(),0]]);
+  const queue = [goal];
+  for (let i=0; i<queue.length; i++) {
+    const [r,c] = queue[i], base = distances.get(queue[i].join());
+    for (const [dr,dc] of neighborSteps) {
+      const p = [r+dr,c+dc], key = p.join();
+      if (p.every(x=>x>=0 && x<demoSize) && !demoWalls.has(key) && !distances.has(key)) {
+        distances.set(key,base+1);
+        queue.push(p);
+      }
+    }
+  }
+  return distances;
+}
+const demoDistances = demoAgents.map(agent=>distancesFrom(agent.goal));
+function localCost(index, cell) {
+  const agent = demoAgents[index], distances = demoDistances[index];
+  const row = Math.floor(cell/11), col = cell%11;
+  const pos = [agent.pos[0]+row-5, agent.pos[1]+col-5];
+  const absolute = distances.get(pos.join()), center = distances.get(agent.pos.join());
+  return {row,col,pos,absolute,center,relative:absolute===undefined ? undefined : absolute-center};
+}
+const costView = {cell:61, mode:"relative"};
+function signed(n) { return n>0 ? "+"+n : String(n); }
+function costExplanation(agent, cell) {
+  const v = localCost(agent,cell);
+  const address = "cost["+v.row+", "+v.col+"]";
+  if (v.absolute===undefined) return code(address+" → 障碍／不可达符号 ∞")+
+    "<p>该窗口位置没有可用的最短路距离。</p>";
+  return code(address+" = "+v.absolute+" − "+v.center+" = "+signed(v.relative))+
+    "<p>格子 ("+v.pos.join(", ")+") 的距离减去观测中心的距离。</p>";
+}
+function globalDistances(index) {
+  const {pos,goal} = demoAgents[index], distances=demoDistances[index];
+  return '<div class="cost-grid global-grid" aria-label="全图最短路距离，绿色区域标出局部窗口">'+
+    Array.from({length:demoSize*demoSize},(_,i)=>{
+      const cell=[Math.floor(i/demoSize),i%demoSize], key=cell.join(), value=distances.get(key);
+      const inside=cell.every((v,j)=>Math.abs(v-pos[j])<=5);
+      const classes=[inside?"window":"",value===undefined?"wall":"",key===pos.join()?"center":"",key===goal.join()?"goal":""];
+      return '<span class="'+classes.join(" ")+'">'+(value??"∞")+'</span>';
+    }).join("")+"</div>";
+}
+function costModule() {
+  const agent = demoAgents[0];
+  return "<p>以 agent 0 为例，从它的目标在全图做四邻域 BFS，得到忽略其他 agent 占用的最短路距离，再取以当前位置为中心的 11×11 窗口。</p>"+
+    calc([["距离图 → 围绕当前位置裁剪",demoSize+" × "+demoSize+" → [11, 11]"],
+          ["可通行格减去中心代价，障碍或不可达格保留特殊符号","cost[r,c] = dist[cell(r,c)] − dist[current]"],
+          ["相对代价窗口形状","[11, 11]"]])+
+    '<div class="settings"><label>显示 <select id="cost-mode"><option value="relative" '+(costView.mode==="relative"?"selected":"")+
+    '>窗口 · 相对代价</option><option value="absolute" '+(costView.mode==="absolute"?"selected":"")+
+    '>窗口 · 最短路距离</option><option value="global" '+(costView.mode==="global"?"selected":"")+
+    '>全图 · 最短路距离</option></select></label></div>'+
+    '<div class="example-layout">'+(costView.mode==="global"?globalDistances(0):
+    '<div class="cost-grid" aria-label="11×11 代价窗口">'+
+    Array.from({length:121},(_,i)=>{
+      const v=localCost(0,i), pressed=i===costView.cell;
+      const kind=v.relative===undefined?"wall":v.relative<0?"nearer":v.relative>0?"farther":"";
+      const value=v.absolute===undefined?"∞":costView.mode==="relative"?signed(v.relative):String(v.absolute);
+      return '<button data-cell="'+i+'" class="'+kind+(i===60?" center":"")+'" aria-pressed="'+pressed+
+        '" aria-label="窗口行 '+v.row+' 列 '+v.col+'，值 '+value+'">'+value+'</button>';
+    }).join("")+"</div>")+'<div><p>中心是 agent 0 的位置 ('+agent.pos.join(", ")+
+    ")，目标在 ("+agent.goal.join(", ")+')。</p>'+
+    (costView.mode==="global"?"<p>绿色区域标出以当前位置为中心的 11×11 裁剪范围。棕框是目标，青框是观察中心。</p>":
+    '<p>点任意格，查看该元素的计算。</p><div id="cell-detail" class="cell-readout" aria-live="polite">'+
+    costExplanation(0,costView.cell)+"</div>")+"</div></div>"+
+    design("到目标的绝对距离可能很大，因此把当前位置设为零，只编码窗口内各格相对它的代价。");
+}
+function agentModule() {
+  const ego=demoAgents[0].pos;
+  const records=demoAgents
+    .map((agent,i)=>({i,agent,rel:agent.pos.map((x,j)=>x-ego[j])}))
+    .filter(row=>row.rel.every(x=>Math.abs(x)<=5))
+    .sort((x,y)=>x.rel.reduce((s,v)=>s+Math.abs(v),0)-y.rel.reduce((s,v)=>s+Math.abs(v),0)||x.i-y.i);
+  const moves=["↑","↓","←","→"];
+  return "<p>以 agent 0 的单条观测为例。在半径 5 的方形窗口内找 agent，再按曼哈顿距离排序。本体排第一，最多保留 13 条记录。</p>"+
+    '<div class="table-scroll"><table class="example-table"><thead><tr><th>记录</th><th>相对位置</th><th>相对目标</th><th>过去 5 步</th><th>贪心方向</th></tr></thead><tbody>'+
+    records.map(({i,agent,rel})=>{
+      const goal=agent.goal.map((x,j)=>x-ego[j]), ds=demoDistances[i], base=ds.get(agent.pos.join());
+      const greedy=neighborSteps.map(([dr,dc],j)=>
+        ds.get([agent.pos[0]+dr,agent.pos[1]+dc].join())<base?moves[j]:"").join("")||"·";
+      return "<tr><td>agent "+i+"</td><td>("+rel.join(", ")+")</td><td>("+goal.join(", ")+")</td><td>"+agent.past+"</td><td>"+greedy+"</td></tr>";
+    }).join("")+"</tbody></table></div>"+
+    calc([["一条记录", "2 位置 + 2 目标 + 5 历史动作 + 1 贪心方向 = 10"],
+          ["空槽补齐","上例补 "+(13-records.length)+" 条空记录 → [13, 10]"]])+
+    "<p>位置与目标都相对于观察者当前位置。贪心方向由被观察 agent 自己的代价图计算。历史动作是示意值。</p>"+
+    design("只保留视野内可能影响本体的 agent。多个方向都能降低代价时，用一个组合符号表示。");
+}
+const logits = [0.2,0.8,-0.7,-0.4,1.1];
+const actionNames = ["等待","上","下","左","右"];
+const expScores = logits.map(x=>Math.exp(x-Math.max(...logits)));
+const probs = expScores.map(x=>x/expScores.reduce((a,b)=>a+b,0));
+function actionTable() {
+  return '<table class="example-table"><thead><tr><th>动作</th><th>示例 logit</th><th>softmax 概率</th></tr></thead><tbody>'+
+    actionNames.map((name,i)=>"<tr><td>"+name+"</td><td>"+logits[i].toFixed(1)+"</td><td>"+(probs[i]*100).toFixed(1)+"%</td></tr>").join("")+"</tbody></table>";
+}
+const modules = {
+  cost: {title:"局部 cost-to-go", render:costModule},
+  agents: {title:"可见 agent 的记录", render:agentModule},
+  tokens: {title:"Token 化与拼接", render:()=>
+    "<p>将两个输入分支摊平成固定顺序，再按词表将符号换成整数 ID。下方索引从 0 开始。</p>"+
+    '<div class="token-groups"><span>0–120 · 地图</span><span>121–250 · agent 槽</span><span>251–255 · 末尾补位</span></div>'+
+    calc([["空间与记录的轴摊平","[11, 11] → [121]；[13, 10] → [130]"],
+          ["把数值、动作等映射到词表","相对代价 0 → 数值 0 的 ID；障碍 → ∞ 的 ID；缺席字段 → 空 token 的 ID"],
+          ["拼接为一个序列","121 + 130 + 5 = 256 → [256]"]])+
+    "<p>例如中心格摊平后的索引为 5×11+5=60。超出数值范围的代价值使用越界符号。</p>"+
+    design("训练地图最大为 21×21，因此普通数值 token 的取值范围设为 −20 到 20。")},
+  embedding: {title:"Token Embedding", render:()=>
+    calc([["输入整数 ID","[256]"],["对每个槽位取参数表的一行","E_token ∈ [67, D]；x[t,:] = E_token[id[t],:]"],["向量堆叠",sequenceShape]])+
+    "<p>同一个符号出现在两个槽位时会取出同一行权重。嵌入表由训练学习。</p>"},
+  position: {title:"位置 Embedding", render:()=>
+    calc([["用序列槽位索引位置表","t = 0, …, 255；p[t,:] = E_pos[t,:]"],["此支路输出",sequenceShape]])+
+    "<p>位置向量是可学习参数，每个槽位对应一个 D 维向量。</p>"},
+  add: {title:"加上位置向量", render:()=>
+    calc([["逐元素相加","z[t,k] = x[t,k] + p[t,k]"],["送入第一个 Transformer Block","[256, D] + [256, D] → [256, D]"]])+
+    "<p>同一个数字 token 若出现在两个槽位，查到的 x 一样，但加上的 p 可以不同。</p>"},
+  transformer: {title:"Transformer Block 的内部形状", render:()=>
+    calc([["LayerNorm 后线性投影并拆分 Q、K、V",sequenceShape+" → [256, 3D] → 3 × [H, 256, D/H]"],
+          ["在同一条观测里计算 token 对的分数与权重","softmax(QKᵀ / √(D/H)) → [H, 256, 256]（逻辑形状）"],
+          ["加权求和、合并各头、输出投影并加残差","[H, 256, D/H] → "+sequenceShape],
+          ["第二次 LayerNorm 后逐 token 做 MLP，再加残差",sequenceShape+" → [256, 4D] → "+sequenceShape]])+
+    "<p>MLP 的中间激活是 GELU。每个 block 的输入和输出形状相同，可串接 L 层。</p>"+
+    design("模型一次只预测下一步的一个动作，无需逐 token 自回归生成，因此不使用因果遮罩。")},
+  readout: {title:"从最后位置读出动作分数", render:()=>
+    calc([["主干末尾做 LayerNorm，选择序列最后位置",sequenceShape+" → [1, D]"],
+          ["线性层映射到词表，去掉长度为 1 的槽位轴","[1, 67] → [67]"],
+          ["限制候选动作","前 5 项保留，其他项设为 −∞；有效分数 [5]"]])+
+    "<p>结构图显示五个有效动作项。</p>"},
+  softmax: {title:"Softmax 把分数变成概率", render:()=>
+    calc([["在动作轴上归一化","p_i = exp(z_i − max(z)) / Σ_j exp(z_j − max(z))"],["形状","[5] → [5]"]])+
+    "<p>以下是构造 logits 的实际计算结果。概率显示值经过四舍五入。</p>"+actionTable()},
+  sample: {title:"按概率采样", render:()=>
+    calc([["从五项概率选出一个动作 ID","[5] → [1] → 标量"]])+
+    '<p>用上一步构造的分布采样。实现会压缩大小为 1 的维度。</p>'+actionTable()+
+    '<button id="sample-once">采样一次</button> <span id="module-sampled" aria-live="polite"></span>'+
+    design("考虑到策略采用分布式决策，各 agent 按自己的动作分布采样，而非总取概率最高的动作。")},
+  action: {title:"该 agent 的下一步动作", render:()=>
+    calc([["输出","一个动作编号（标量）"],["交给环境","环境执行所有 agent 的动作 → 下一步环境状态 → 新观测"]])+
+    "<p>最终位置由环境转移和碰撞规则决定。每个时间步重新构造输入并预测一次。</p>"}
+};
+
+function paintModule(name) {
+  moduleBody.innerHTML=modules[name].render();
+}
+function openModule(node) {
+  const name=node.dataset.module;
+  pause();
+  if (animation!==null) cancelAnimationFrame(animation);
+  animation=null;
+  packets.forEach(packet=>packet.setAttribute("visibility","hidden"));
+  $("module-title").textContent=modules[name].title;
+  paintModule(name);
+  moduleDialog.showModal();
+}
+nodes.forEach(node=>{
+  node.setAttribute("role","button");
+  node.setAttribute("tabindex","0");
+  node.setAttribute("aria-haspopup","dialog");
+  node.setAttribute("aria-label",modules[node.dataset.module].title+"，查看计算");
+  node.addEventListener("click",()=>openModule(node));
+  node.addEventListener("keydown",event=>{
+    if (event.key==="Enter" || event.key===" ") {
+      event.preventDefault();
+      openModule(node);
+    }
+  });
+});
+$("close-module").onclick=()=>moduleDialog.close();
+moduleBody.addEventListener("change",event=>{
+  const {id,value}=event.target;
+  if (id!=="cost-mode") return;
+  costView.mode=value;
+  paintModule("cost");
+  $(id).focus();
+});
+moduleBody.addEventListener("click",event=>{
+  const cell=event.target.closest("[data-cell]");
+  if (cell) {
+    costView.cell=Number(cell.dataset.cell);
+    moduleBody.querySelector('[data-cell][aria-pressed="true"]')?.setAttribute("aria-pressed","false");
+    cell.setAttribute("aria-pressed","true");
+    $("cell-detail").innerHTML=costExplanation(0,costView.cell);
+  } else if (event.target.id==="sample-once") {
+    let draw=Math.random();
+    const chosen=probs.findIndex(prob=>(draw-=prob)<0);
+    $("module-sampled").textContent="本次采样："+actionNames[chosen<0?4:chosen];
+  }
+});
+
+show(0,false);
+</script>
+</body>
+</html>

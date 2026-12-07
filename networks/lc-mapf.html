@@ -1,0 +1,210 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LC-MAPF · 网络结构与张量流</title><style>
+:root {
+  color-scheme:light; --paper:#edf1f6; --white:#fff; --ink:#182b43; --sub:#465c73;
+  --line:#cfd9e5; --accent:#006d77; --active:#daf3f1;
+  font-family:"Inter","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+}
+* { box-sizing:border-box }
+body { margin:0; background:var(--paper); color:var(--ink); line-height:1.6 }
+main { max-width:1100px; margin:auto; padding:clamp(14px,3vw,34px) }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(1.8rem,4vw,2.55rem); line-height:1.2; letter-spacing:-.04em }
+h2 { font-size:1.25rem; line-height:1.4 }
+p { color:var(--sub) }
+header p { margin-top:8px }
+a { color:#175984 }
+button,select,input { font:inherit }
+button,select { border:1px solid var(--line); background:white; color:var(--ink); border-radius:7px; padding:6px 11px }
+button { cursor:pointer }
+button:hover:not(:disabled) { border-color:var(--accent) }
+button:disabled { opacity:.44; cursor:default }
+:focus-visible { outline:3px solid #418ca8; outline-offset:3px }
+.settings,.controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px }
+.settings { margin:17px 0 12px }
+.shape-notation { margin:12px 0; font-size:.9rem }
+.settings label { display:flex; align-items:center; gap:6px }
+.workspace { display:grid; grid-template-columns:minmax(0,2.05fr) minmax(0,1fr); gap:14px; align-items:start }
+.diagram,.inspector { background:var(--white); border:1px solid var(--line); border-radius:12px; overflow:hidden }
+.diagram svg { display:block; width:100%; height:auto; max-height:780px; margin:auto }
+.inspector { padding:16px }
+.inspector > p { margin-top:9px }
+.controls { margin-top:14px }
+.primary { background:var(--accent); border-color:var(--accent); color:white }
+.timeline { display:flex; gap:6px; flex-wrap:wrap; padding:12px 0 0 }
+.timeline button { width:33px; padding:2px; font-variant-numeric:tabular-nums }
+.timeline [aria-current="step"] { color:white; background:var(--accent); border-color:var(--accent) }
+.shape-readout { display:block; width:fit-content; max-width:100%; margin-top:10px; padding:5px 8px; background:#ebf5f6; border-radius:5px; color:#04535c; overflow-wrap:anywhere }
+code,.shape { font-family:ui-monospace,"Cascadia Code",monospace; font-variant-numeric:tabular-nums }
+.detail { border-top:1px solid var(--line); padding-top:10px; font-size:.88rem }
+.badge { color:var(--accent); font-size:.85rem; font-weight:650; margin-bottom:5px }
+svg .edge { fill:none; stroke:#8092a8; stroke-width:1.65; marker-end:url(#arrow) }
+svg .edge.active { stroke:var(--accent); stroke-width:3; marker-end:url(#arrow-active) }
+svg .node rect { stroke:#8c9db0; stroke-width:1; rx:7; fill:#f6f8fb }
+svg .node text { text-anchor:middle; fill:var(--ink); font-size:15px; font-weight:670 }
+svg .node .small { font-size:10.5px; font-weight:500; fill:var(--sub) }
+svg .node.input rect { fill:#eef6fd }
+svg .node.transformer rect { fill:#eef0fd; stroke:#999ecf }
+svg .node.output rect { fill:#eaf6f4 }
+svg .node.active rect { fill:var(--active); stroke:var(--accent); stroke-width:2.5 }
+svg .shape { fill:var(--sub); font-size:12px; paint-order:stroke; stroke:#fff; stroke-width:4px; stroke-linejoin:round }
+svg .shape.active { fill:#005d66; font-weight:750 }
+svg .packet { fill:#007681; stroke:white; stroke-width:1.8; pointer-events:none }
+svg .zone { fill:#fff; stroke:#c1cddd; stroke-width:1; stroke-dasharray:5 4; rx:10 }
+svg .zone-label { fill:#496079; font-size:11px }
+svg .node[role="button"] { cursor:pointer }
+svg .node[role="button"]:hover rect,svg .node[role="button"]:focus-visible rect { stroke:var(--accent); stroke-width:2.7; fill:var(--active) }
+dialog { width:min(780px,calc(100% - 24px)); max-height:calc(100% - 24px); padding:0; color:var(--ink); background:white; border:1px solid var(--line); border-radius:12px }
+dialog::backdrop { background:#172b46a0 }
+.modal-head { position:sticky; z-index:2; top:0; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 18px; background:white; border-bottom:1px solid var(--line) }
+.modal-body { padding:15px 18px 20px }
+.modal-body p + p { margin-top:8px }
+.modal-body .settings { margin-top:12px }
+.design { padding:8px 10px; margin-top:12px; background:#ebf5f6; border-radius:6px }
+.design strong { color:#04535c; margin-right:.5em }
+.calc { margin:12px 0; padding:0; list-style:none; display:grid; gap:7px }
+.calc li { padding:8px 11px; border:1px solid var(--line); border-radius:6px }
+.calc code { display:block; color:#04535c; overflow-wrap:anywhere }
+.example-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; align-items:start }
+.cost-grid { display:grid; grid-template-columns:repeat(11,minmax(0,1fr)); gap:2px }
+.cost-grid button { min-width:0; padding:0; aspect-ratio:1; border-radius:3px; font:clamp(.57rem,1.2vw,.85rem) ui-monospace,monospace; background:#f0f5fa }
+.cost-grid .nearer { background:#dff2e9 }
+.cost-grid .farther { background:#fff1de }
+.cost-grid .wall { background:#354b62; color:white }
+.cost-grid .center { box-shadow:inset 0 0 0 2px var(--accent) }
+.cost-grid [aria-pressed="true"] { outline:2px solid var(--ink); z-index:1 }
+.global-grid { grid-template-columns:repeat(17,minmax(0,1fr)) }
+.global-grid span { display:grid; place-items:center; aspect-ratio:1; font:clamp(.48rem,1vw,.72rem) ui-monospace,monospace; background:#f0f5fa }
+.global-grid .window { background:#dff2e9 }
+.global-grid .wall { background:#354b62; color:white }
+.global-grid .goal { box-shadow:inset 0 0 0 2px #8b5a19 }
+.cell-readout { padding:10px; background:#f1f6fa; border-radius:6px; margin-top:7px }
+.token-groups { display:flex; gap:6px; flex-wrap:wrap; margin:9px 0 }
+.token-groups span { padding:5px 8px; background:#ebf5f6; border-radius:5px }
+.example-table { border-collapse:collapse; width:100%; margin:10px 0 }
+.example-table th,.example-table td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--line) }
+.table-scroll { overflow:auto }
+@media(max-width:560px) { .example-layout { grid-template-columns:1fr } }
+@media(max-width:830px) {
+  .workspace { grid-template-columns:minmax(0,1fr) }
+  .inspector { grid-row:1 }
+  .diagram svg { max-height:none }
+}
+
+main{max-width:1440px}.workspace{grid-template-columns:minmax(0,1fr) 320px}.diagram{padding:8px}.diagram svg{max-height:none;min-width:0}.inspector{position:sticky;top:12px}.mod{cursor:pointer}.mod rect{fill:#f6f8fb;stroke:#899cb2;stroke-width:1.3}.mod text{fill:#182b43;text-anchor:middle;font-size:15px;font-weight:660;pointer-events:none}.mod .minor{font-size:12px;font-weight:500;fill:#465c73}.mod.input rect{fill:#eaf3fc}.mod.query rect{fill:#fff1d9;stroke:#c4a36a}.mod.attention rect{fill:#e8e8fa;stroke:#9b9dc9}.mod.norm rect{fill:#fce8d9;stroke:#c3a58f}.mod.head rect{fill:#e4f4ee;stroke:#86b6a7}.mod:hover rect,.mod:focus-visible rect,.mod.active rect{stroke:#006d77;stroke-width:3;fill:#daf3f1}.wire{fill:none;stroke:#60758d;stroke-width:1.8;marker-end:url(#arr)}.wire.comm{stroke:#a66b37;stroke-dasharray:7 5;marker-end:url(#comm)}.blockwire{marker-end:url(#arr2)}.group{fill:#fafcfe;stroke:#b7c6d9;stroke-dasharray:6 4}.zone-title{font-size:15px;font-weight:700;fill:#465c73}.shape{font-size:13px;fill:#40566c;paint-order:stroke;stroke:white;stroke-width:4;stroke-linejoin:round}.minor,.comm-label{font-size:12px;fill:#536a80}.comm-label{fill:#996131}.legend{display:flex;gap:8px 15px;flex-wrap:wrap;margin:15px 0;font-size:13px}.legend span:before{content:"";display:inline-block;width:13px;height:13px;border:1px solid #9aaabe;border-radius:3px;margin-right:5px;vertical-align:-2px;background:var(--c)}.block-section{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}.block-section svg{width:100%;max-width:550px}.calc li strong{display:block;margin-bottom:3px;color:#04535c}.smallnote{font-size:.85rem}.rounds{display:flex;gap:5px;flex-wrap:wrap;margin-top:12px}.rounds button[aria-pressed=true]{background:var(--accent);color:white}.modal-body .calc{margin:12px 0} @media(max-width:900px){.workspace{grid-template-columns:1fr}.inspector{position:static;grid-row:auto}.diagram{overflow:auto}.diagram #network{min-width:780px}.block-section{grid-template-columns:1fr}.block-section svg{min-width:0}} 
+.gather-example { margin:14px 0; padding:12px; border:1px solid var(--line); border-radius:8px }
+.gather-example h3 { margin:0 0 8px }
+.gather-map { display:grid; grid-template-columns:repeat(13,minmax(0,1fr)); gap:2px; max-width:260px; margin:auto }
+.gather-cell { display:grid; place-items:center; aspect-ratio:1; border-radius:3px; background:#edf4fb; font:.75rem ui-monospace,monospace }
+.gather-cell.outside { background:#f5f5f5 }
+.gather-cell.sender { background:#d6eee7; color:#12513f; font-weight:700 }
+.gather-cell.receiver { background:#275780; color:white; font-weight:700 }
+.gather-cell.excluded { background:#ffe5d4; color:#8b350a; font-weight:700 }
+.gather-caption { margin:8px auto 0; max-width:260px; font-size:.84rem }
+.gather-candidates { padding-left:1.2em; margin:8px 0 }
+.gather-ids { display:block; margin:10px 0; overflow-wrap:anywhere }
+.gather-rounds { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 6px }
+.gather-rounds button[aria-pressed="true"] { background:#275780; color:white }
+.gather-rows { margin:0; padding-left:1.4em }
+.gather-rows li { padding:2px 0 }
+</style></head><body><main><header><h1>LC-MAPF 网络结构与张量流</h1><p>单个 Agent · 从下往上读 · 点击任意矩形，打开该模块的计算和设计动机。</p></header><p class="shape-notation">3M 配置：D = 192，latent 宽度 = 96，H = 3，通信 4 轮。图中不含 batch 轴；移动端可横向滑动主图。</p><div class="legend"><span style="--c:#eaf3fc">输入 / Embedding</span><span style="--c:#fff1d9">可学习 Query</span><span style="--c:#e8e8fa">Attention Block</span><span style="--c:#fce8d9">归一化</span><span style="--c:#e4f4ee">输出头</span></div><div class="workspace"><div class="diagram"><svg id="network" viewBox="0 75 1155 965" aria-label="LC-MAPF 网络架构图"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#60758d"/></marker><marker id="comm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#a66b37"/></marker></defs><rect class="group" x="18" y="320" width="450" height="690" rx="12"/><text class="zone-title" x="31" y="342" text-anchor="start">Representation Encoder · 每个环境步一次</text><rect class="group" x="500" y="220" width="620" height="650" rx="12"/><text class="zone-title" x="513" y="242" text-anchor="start">Representation Decoder · 同一参数 × 4 轮</text><g class="mod input" data-key="obs" role="button" tabindex="0" aria-label="Local Observation"><rect x="130" y="940" width="220" height="50" rx="7"/><text x="240.0" y="959.0">Local Observation</text><text class="minor" x="240.0" y="977.0">121 + 130 + 5</text></g><g class="mod input" data-key="tok" role="button" tabindex="0" aria-label="Token Emb."><rect x="37" y="840" width="122" height="56" rx="7"/><text x="98.0" y="862.0">Token Emb.</text><text class="minor" x="98.0" y="880.0">67 × 192</text></g><g class="mod input" data-key="pos" role="button" tabindex="0" aria-label="Position Emb."><rect x="177" y="840" width="122" height="56" rx="7"/><text x="238.0" y="862.0">Position Emb.</text><text class="minor" x="238.0" y="880.0">256 × 192</text></g><g class="mod input" data-key="nbr" role="button" tabindex="0" aria-label="Neighbor Emb."><rect x="317" y="840" width="132" height="56" rx="7"/><text x="383.0" y="862.0">Neighbor Emb.</text><text class="minor" x="383.0" y="880.0">13 × 192</text></g><path class="wire " d="M240 940 V920 H98 V896"/><text class="shape" x="104" y="929" text-anchor="start">[256]</text><g class="mod " data-key="add" role="button" tabindex="0" aria-label="Add (⊕)"><rect x="130" y="750" width="220" height="48" rx="7"/><text x="240.0" y="768.0">Add (⊕)</text><text class="minor" x="240.0" y="786.0">逐元素相加</text></g><path class="wire " d="M98 840 V818 H190 V798"/><path class="wire " d="M238 840 V798"/><path class="wire " d="M383 840 V818 H290 V798"/><text class="shape" x="247" y="816" text-anchor="start">[256,192]</text><g class="mod attention" data-key="enc" role="button" tabindex="0" aria-label="Self-Attention Block × 3"><rect x="110" y="630" width="260" height="64" rx="7"/><text x="240.0" y="656.0">Self-Attention Block × 3</text><text class="minor" x="240.0" y="674.0">Differential Attention + SwiGLU</text></g><path class="wire " d="M240 750 V694"/><text class="shape" x="251" y="722" text-anchor="start">[256,192]</text><g class="mod query" data-key="latentq" role="button" tabindex="0" aria-label="Latent Queries"><rect x="32" y="525" width="136" height="54" rx="7"/><text x="100.0" y="546.0">Latent Queries</text><text class="minor" x="100.0" y="564.0">learnable [32,96]</text></g><g class="mod attention" data-key="latent" role="button" tabindex="0" aria-label="Cross-Attention Block"><rect x="110" y="440" width="260" height="64" rx="7"/><text x="240.0" y="466.0">Cross-Attention Block</text><text class="minor" x="240.0" y="484.0">32 queries ← 256 tokens</text></g><path class="wire " d="M240 630 V504"/><text class="shape" x="252" y="575" text-anchor="start">KV [256,192]</text><path class="wire " d="M100 525 V515 H151 V504"/><text class="minor" x="34" y="510" text-anchor="start">Q</text><g class="mod norm" data-key="lnz" role="button" tabindex="0" aria-label="RMSNorm"><rect x="130" y="355" width="220" height="48" rx="7"/><text x="240.0" y="373.0">RMSNorm</text><text class="minor" x="240.0" y="391.0">latent state z</text></g><path class="wire " d="M240 440 V403"/><text class="shape" x="250" y="426" text-anchor="start">[32,96]</text><g class="mod " data-key="cat" role="button" tabindex="0" aria-label="Concat"><rect x="565" y="760" width="240" height="50" rx="7"/><text x="685.0" y="779.0">Concat</text><text class="minor" x="685.0" y="797.0">32 + 13 tokens</text></g><path class="wire " d="M350 379 H482 V785 H565"/><text class="shape" x="365" y="369" text-anchor="start">z [32,96]</text><text class="minor" x="486" y="742" text-anchor="start">固定 z</text><g class="mod input" data-key="gather" role="button" tabindex="0" aria-label="Gather Neighbor Messages"><rect x="870" y="935" width="220" height="50" rx="7"/><text x="980.0" y="954.0">Gather Neighbor Messages</text><text class="minor" x="980.0" y="972.0">自己 + 至多 12 名邻居</text></g><g class="mod query" data-key="init" role="button" tabindex="0" aria-label="Initial Message m⁰"><rect x="560" y="935" width="230" height="50" rx="7"/><text x="675.0" y="954.0">Initial Message m⁰</text><text class="minor" x="675.0" y="972.0">learnable [96]</text></g><path class="wire comm" d="M790 960 H870"/><text class="minor" x="807" y="951" text-anchor="start">r=1</text><g class="mod input" data-key="msgpos" role="button" tabindex="0" aria-label="Slot Emb."><rect x="961" y="839" width="139" height="50" rx="7"/><text x="1030.5" y="858.0">Slot Emb.</text><text class="minor" x="1030.5" y="876.0">[13,96]</text></g><g class="mod " data-key="msgadd" role="button" tabindex="0" aria-label="Add (⊕)"><rect x="849" y="760" width="240" height="50" rx="7"/><text x="969.0" y="779.0">Add (⊕)</text><text class="minor" x="969.0" y="797.0">received messages</text></g><path class="wire " d="M980 935 V916 H909 V810"/><text class="shape" x="914" y="908" text-anchor="start">[13,96]</text><path class="wire " d="M1031 839 V810"/><path class="wire " d="M849 785 H805"/><text class="shape" x="824" y="774" text-anchor="middle">[13,96]</text><g class="mod attention" data-key="dec" role="button" tabindex="0" aria-label="Self-Attention Block × 3"><rect x="565" y="635" width="240" height="64" rx="7"/><text x="685.0" y="661.0">Self-Attention Block × 3</text><text class="minor" x="685.0" y="679.0">Differential Attention + SwiGLU</text></g><path class="wire " d="M685 760 V699"/><text class="shape" x="697" y="730" text-anchor="start">[45,96]</text><g class="mod query" data-key="readq" role="button" tabindex="0" aria-label="Output Query"><rect x="870" y="635" width="220" height="54" rx="7"/><text x="980.0" y="656.0">Output Query</text><text class="minor" x="980.0" y="674.0">learnable [1,96]</text></g><g class="mod attention" data-key="read" role="button" tabindex="0" aria-label="Cross-Attention Block"><rect x="565" y="515" width="240" height="64" rx="7"/><text x="685.0" y="541.0">Cross-Attention Block</text><text class="minor" x="685.0" y="559.0">1 query ← 45 tokens</text></g><path class="wire " d="M685 635 V579"/><text class="shape" x="696" y="610" text-anchor="start">KV [45,96]</text><path class="wire " d="M980 635 V547 H805"/><text class="shape" x="863" y="535" text-anchor="start">Q [1,96]</text><g class="mod norm" data-key="lnh" role="button" tabindex="0" aria-label="RMSNorm"><rect x="565" y="426" width="240" height="48" rx="7"/><text x="685.0" y="444.0">RMSNorm</text><text class="minor" x="685.0" y="462.0">shared readout hʳ</text></g><path class="wire " d="M685 515 V474"/><text class="shape" x="697" y="497" text-anchor="start">[1,96]</text><g class="mod head" data-key="action" role="button" tabindex="0" aria-label="Action Head"><rect x="525" y="300" width="210" height="54" rx="7"/><text x="630.0" y="321.0">Action Head</text><text class="minor" x="630.0" y="339.0">Linear 96 → 5</text></g><g class="mod head" data-key="message" role="button" tabindex="0" aria-label="Message Head"><rect x="850" y="300" width="240" height="54" rx="7"/><text x="970.0" y="321.0">Message Head</text><text class="minor" x="970.0" y="339.0">Linear 96 → 96</text></g><path class="wire " d="M685 426 V390 H630 V354"/><path class="wire " d="M685 390 H970 V354"/><text class="shape" x="708" y="381" text-anchor="start">[1,96]</text><g class="mod head" data-key="soft" role="button" tabindex="0" aria-label="Softmax / Sample"><rect x="525" y="122" width="210" height="56" rx="7"/><text x="630.0" y="144.0">Softmax / Sample</text><text class="minor" x="630.0" y="162.0">final action</text></g><path class="wire " d="M630 300 V178"/><text class="shape" x="642" y="262" text-anchor="start">[5]</text><text class="minor" x="642" y="203" text-anchor="start">仅第 4 轮</text><path class="wire comm" d="M970 300 V270 H1134 V1005 H980 V985"/><text class="comm-label" x="957" y="260" text-anchor="start">mʳ [96]</text><text class="comm-label" x="1124" y="915" text-anchor="end">r → r+1</text><text class="minor" x="540" y="1023" text-anchor="start">虚线：发送给邻居 / 接收邻居上一轮消息（并非直接复制自己的向量）</text><text class="zone-title" x="630" y="100" text-anchor="middle">执行一次环境动作</text></svg></div><aside class="inspector"><p class="badge">单 Agent · 模块详情</p><h2 id="title"></h2><code class="shape-readout" id="shape"></code><p id="desc"></p><ul class="calc" id="steps"></ul><div class="design"><strong>设计缘由</strong><span id="why"></span></div><div class="controls"><button id="open">展开详情</button><button id="prev">上一步</button><button id="next">下一步</button><button id="play" class="primary">播放</button></div><div class="rounds" id="rounds"></div><p class="detail" id="roundnote"></p></aside></div><section class="inspector block-section" style="position:static"><div><svg id="block" viewBox="0 0 580 610" aria-label="Transformer Block 内部残差结构"><defs><marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#60758d"/></marker><marker id="comm2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#a66b37"/></marker></defs><rect class="group" x="20" y="20" width="540" height="570" rx="12"/><text class="zone-title" x="33" y="42" text-anchor="start">Transformer Block · 与代码一致</text><g class="mod norm" data-key="norm" role="button" tabindex="0" aria-label="RMSNorm(Q)"><rect x="170" y="505" width="240" height="40" rx="7"/><text x="290.0" y="519.0">RMSNorm(Q)</text><text class="minor" x="290.0" y="537.0">pre-norm</text></g><g class="mod norm" data-key="norm" role="button" tabindex="0" aria-label="RMSNorm(KV)"><rect x="428" y="505" width="112" height="40" rx="7"/><text x="484.0" y="529.0">RMSNorm(KV)</text></g><g class="mod attention" data-key="att" role="button" tabindex="0" aria-label="Differential Attention"><rect x="170" y="415" width="240" height="54" rx="7"/><text x="290.0" y="436.0">Differential Attention</text><text class="minor" x="290.0" y="454.0">Self / Cross</text></g><g class="mod norm" data-key="norm" role="button" tabindex="0" aria-label="RMSNorm"><rect x="170" y="345" width="240" height="36" rx="7"/><text x="290.0" y="367.0">RMSNorm</text></g><g class="mod " data-key="res" role="button" tabindex="0" aria-label="Add (⊕)"><rect x="170" y="278" width="240" height="36" rx="7"/><text x="290.0" y="300.0">Add (⊕)</text></g><g class="mod norm" data-key="norm" role="button" tabindex="0" aria-label="RMSNorm"><rect x="170" y="220" width="240" height="36" rx="7"/><text x="290.0" y="242.0">RMSNorm</text></g><g class="mod attention" data-key="mlp" role="button" tabindex="0" aria-label="SwiGLU MLP"><rect x="170" y="145" width="240" height="46" rx="7"/><text x="290.0" y="162.0">SwiGLU MLP</text><text class="minor" x="290.0" y="180.0">D → 8D → 4D → D</text></g><g class="mod norm" data-key="norm" role="button" tabindex="0" aria-label="RMSNorm"><rect x="170" y="88" width="240" height="36" rx="7"/><text x="290.0" y="110.0">RMSNorm</text></g><g class="mod " data-key="res" role="button" tabindex="0" aria-label="Add (⊕)"><rect x="170" y="42" width="240" height="36" rx="7"/><text x="290.0" y="64.0">Add (⊕)</text></g><path class="wire blockwire " d="M290 505 V469"/><path class="wire blockwire " d="M484 505 V442 H410"/><path class="wire blockwire " d="M290 415 V381"/><path class="wire blockwire " d="M290 345 V314"/><path class="wire blockwire " d="M290 278 V256"/><path class="wire blockwire " d="M290 220 V191"/><path class="wire blockwire " d="M290 145 V124"/><path class="wire blockwire " d="M290 88 V78"/><path class="wire blockwire " d="M290 580 V545"/><path class="wire blockwire " d="M484 580 V545"/><path class="wire blockwire " d="M290 570 H112 V296 H170"/><path class="wire blockwire " d="M290 267 H112 V60 H170"/><text class="shape" x="290" y="575" text-anchor="middle">Query [Tq,Dq]</text><text class="shape" x="484" y="575" text-anchor="middle">KV [Tkv,Dkv]</text></svg></div><div><h2>Transformer Block 内部结构</h2><p>主图的四种 Attention Block 都调用相同类型的 Block。图右侧 KV 仅在 Cross-Attention 时来自不同序列；Self-Attention 时 Q 与 KV 都来自当前输入。每个模块同样可点击。</p><p class="detail">在编码器 Dq=192，在 latent cross-attention、decoder self-attention 和输出 cross-attention 中 Dq=96。所有注意力内部投影宽度均为 192（3×64）。</p><p class="detail">注意：各层参数独立，只有不同通信轮次的 Decoder 参数共享；论文写最终动作监督，公开实现对各轮交叉熵取均值。</p><p class="detail">来源：<a href="https://arxiv.org/abs/2605.07637">论文 Fig. 2 / Eq. 2–9 / Table 1</a> · <a href="https://github.com/CognitiveAISystems/LC-MAPF/blob/main/lc_mapf/model.py">model.py</a> · <a href="https://github.com/CognitiveAISystems/LC-MAPF/blob/main/configs/config_3M.py">config_3M.py</a></p></div></section></main><dialog id="modal"><div class="modal-head"><h2 id="mt"></h2><button id="close">关闭</button></div><div class="modal-body" id="mb"></div></dialog>
+<template id="gather-template">
+  <section class="gather-example">
+    <h3>Agent 7 的接收清单</h3>
+    <div class="example-layout">
+      <div>
+        <div class="gather-map" aria-hidden="true"></div>
+        <p class="gather-caption">浅蓝是 11×11 搜索窗，深蓝的 7 是接收者，绿色是入选邻居，橙色的 0 在窗外。</p>
+      </div>
+      <div>
+        <p>坐标写成相对 Agent 7 的（行，列）偏移。</p>
+        <ul class="gather-candidates"></ul>
+        <p>同距离的 2 排在 9 前面。4 虽然曼哈顿距离是 10，但仍在方窗里，可以入选。0 的距离只有 6，但超出了行范围。</p>
+      </div>
+    </div>
+    <code class="gather-ids"></code>
+    <div class="gather-rounds" role="group" aria-label="查看该轮读取的消息"></div>
+    <p class="gather-round-note" aria-live="polite"></p>
+    <ul class="gather-rows"></ul>
+  </section>
+</template>
+<script>
+function gatherExample() {
+  const example = document.querySelector('#gather-template').content.firstElementChild.cloneNode(true);
+  const agents = [
+    {id: 7, row: 0, col: 0},
+    {id: 9, row: -1, col: 0},
+    {id: 2, row: 0, col: 1},
+    {id: 4, row: 5, col: 5},
+    {id: 0, row: 6, col: 0}
+  ];
+  const radius = 5;
+  const slotCount = 13;
+  const inWindow = (row, col) => Math.abs(row) <= radius && Math.abs(col) <= radius;
+  const distance = ({row, col}) => Math.abs(row) + Math.abs(col);
+  const senders = agents.filter(({row, col}) => inWindow(row, col))
+    .sort((a, b) => distance(a) - distance(b) || a.id - b.id).slice(0, slotCount);
+  const emptyCount = slotCount - senders.length;
+  const ids = [...senders.map(({id}) => id), ...Array(emptyCount).fill(-1)];
+  example.querySelector('.gather-ids').textContent = 'agent_chat_ids[7] = [' + ids.join(', ') + ']';
+
+  const map = example.querySelector('.gather-map');
+  for (let row = -6; row <= 6; row++) {
+    for (let col = -6; col <= 6; col++) {
+      const cell = document.createElement('span');
+      cell.className = 'gather-cell';
+      const agent = agents.find(a => a.row === row && a.col === col);
+      if (!inWindow(row, col)) cell.classList.add('outside');
+      if (agent) {
+        cell.classList.add(agent.id === 7 ? 'receiver' : senders.includes(agent) ? 'sender' : 'excluded');
+        cell.textContent = agent.id;
+      }
+      map.append(cell);
+    }
+  }
+
+  const candidates = example.querySelector('.gather-candidates');
+  for (const agent of agents) {
+    const item = document.createElement('li');
+    item.textContent = 'ID ' + agent.id + ' · (' + agent.row + ', ' + agent.col + ') · 距离 ' +
+      distance(agent) + (inWindow(agent.row, agent.col) ? '' : ' · 窗外');
+    candidates.append(item);
+  }
+
+  const rows = example.querySelector('.gather-rows');
+  const rounds = example.querySelector('.gather-rounds');
+  const roundNote = example.querySelector('.gather-round-note');
+  for (let r = 1; r <= 4; r++) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = '第 ' + r + ' 轮';
+    button.addEventListener('click', () => showRound(r));
+    rounds.append(button);
+  }
+
+  function showRound(r) {
+    Array.from(rounds.children).forEach((button, i) => button.setAttribute('aria-pressed', i + 1 === r));
+    roundNote.textContent = r === 1
+      ? '第 1 轮还没有上一轮的输出，前四个槽都读取同一个可学习初始向量。'
+      : '从每个发送者取出它在第 ' + (r - 1) + ' 轮生成的消息。例如读取 ID 2 的 [96] 向量，填到第 1 槽。';
+    rows.replaceChildren();
+    senders.forEach(({id}, slot) => {
+      const item = document.createElement('li');
+      const message = document.createElement('code');
+      const senderId = document.createElement('sub');
+      senderId.textContent = id;
+      const previousRound = document.createElement('sup');
+      previousRound.textContent = r - 1;
+      message.append('m', senderId, previousRound);
+      item.append('槽 ' + slot + ' ← ID ' + id + (id === 7 ? '（自己）' : '') + ' ← ', message, ' [96]');
+      rows.append(item);
+    });
+    const padding = document.createElement('li');
+    padding.textContent = '槽 ' + senders.length + '–' + (slotCount - 1) +
+      ' ← −1，各放一个空向量 [96]，共 ' + emptyCount + ' 个，在注意力中屏蔽。';
+    rows.append(padding);
+  }
+
+  showRound(1);
+  return example;
+}
+const data={"obs": {"title": "局部观测与 Tokenization", "shape": "[256]", "desc": "沿用 MAPF-GPT 的结构化离散观测。这里的邻居属性属于可见观测，并不是网络传来的消息。", "steps": [["代价图", "11×11 → 121 个 token，表示相对目标的路径代价。"], ["Agent records", "13×10 = 130 个 token：当前位置、目标位置、贪心动作及历史动作。槽位包含自身。"], ["Padding", "剩余 5 个位置补齐至 256；空 token ID 66 被 attention mask 屏蔽。"]], "why": "把环境状态转成固定长度序列，使同一个网络适用于不同地图和邻居数量。"}, "tok": {"title": "Token Embedding", "shape": "[256] → [256,192]", "desc": "查表，不需要逐个 one-hot。", "steps": [["wte", "67×192 的可学习参数表，每个 token ID 找到对应的 192 维向量。"]], "why": "相同离散符号共享语义表示。"}, "pos": {"title": "Position Embedding", "shape": "[256,192]", "desc": "每个绝对序列位置拥有可学习向量。", "steps": [["wpe", "位置 0…255 查表得到 256 个向量。"]], "why": "区分同一符号出现在不同位置的含义。"}, "nbr": {"title": "Neighbor Embedding", "shape": "[13,192] → [256,192]", "desc": "对每个 agent 槽加入身份位置编码，不是全局 agent ID。", "steps": [["wne", "13 个槽各有一个 192 维向量。每个向量重复 10 次。"], ["补零", "地图 121 个位置和末尾 5 个位置的邻居 embedding 都为零。"]], "why": "同一邻居的多个属性能保留组别信息。"}, "add": {"title": "逐元素相加", "shape": "3 × [256,192] → [256,192]", "desc": "三个来源对应位置相加，不做拼接。", "steps": [["X₀ = E_tok + E_pos + E_nbr", "所有矩阵形状相同；随后 dropout，推理时关闭。"]], "why": "不增加序列长度和隐藏宽度。"}, "enc": {"title": "Encoder Block × 3", "shape": "[256,192] → [256,192]", "desc": "三个不同参数的非因果 Self-Attention Block，先在完整观测上建模。", "steps": [["Q = KV = X", "每个 token 可关注其他有效 token，空 token 不能作为 key。"], ["Differential Attention", "每层有 3 头，每头宽 64，两组 Q/K 共用 V。"], ["残差 + SwiGLU", "Attention 和 MLP 分别使用前后 RMSNorm 及残差；输出形状不变。"]], "why": "让地图、目标、邻居属性充分交互后，再压缩信息。"}, "latentq": {"title": "Learnable Latent Queries", "shape": "[32,96]", "desc": "32 个可训练向量，与当前观测无关；所有 agent 使用同一组参数。", "steps": [["wle", "从 32×96 的参数表中取出所有行。"]], "why": "用 32 个查询从完整观测中提取不同信息。"}, "latent": {"title": "Latent Cross-Attention Block", "shape": "Q [32,96], KV [256,192] → [32,96]", "desc": "这不是在 256 个 token 中取前 32 个，而是让 32 个 query 对所有有效观测 token 做加权聚合。", "steps": [["投影", "Q₁/Q₂ 各 [3,32,64]；K₁/K₂/V 各 [3,256,64]。"], ["注意力", "两组权重各 [3,32,256]，分别乘 V 后相减。"], ["输出", "拼头 [32,192] → Linear → [32,96]，残差回原始 query，再过 SwiGLU 与残差。"]], "why": "把长序列压缩成固定大小的局部状态 z，后续通信不用反复处理完整观测。"}, "lnz": {"title": "最终 RMSNorm", "shape": "[32,96] → [32,96]", "desc": "对每个 latent token 的最后一维做 RMSNorm。", "steps": [["z = RMSNorm(Z)", "使用可学习缩放权重，token 数与宽度不变。"]], "why": "稳定供后续多轮 Decoder 使用的表征。"}, "init": {"title": "初始消息", "shape": "[96]", "desc": "所有 agent 在每个环境时间步开始时使用同一可学习初始向量。", "steps": [["m⁰ = empty_msg_emb(0)", "不是零向量，也不是上个环境步保留的消息。"]], "why": "第一轮尚无观测相关的邻居消息；从第二轮开始才收到真实的 learned message。"}, "gather": {"title": "局部消息收集", "shape": "13 个槽 × 每槽 [96] → [13,96]", "desc": "以当前 agent 为接收者，先列出本时间步有哪些 agent 可以给它发消息，再按这份 ID 清单逐行取消息。", "steps": [["挑选发送者", "以自己为中心，行、列偏移都在 −5 到 +5 的格子纳入候选，包含自己。按曼哈顿距离从近到远排序，同距离时 ID 小的在前。取前 13 个，也就是自己加至多 12 个邻居。"], ["用 ID 查消息", "第 r 轮里，第 k 槽如果写着 ID v，就复制 agent v 在第 r−1 轮结束时生成的 [96] 向量。这就是 mᵥ⁽ʳ⁻¹⁾。同一环境步内清单固定，每轮更新的是消息内容。"], ["空槽补齐", "候选不足 13 个时，剩余 ID 填 −1，对应可学习的空消息向量。Decoder 用 mask 屏蔽这些空槽作为注意力的 key。"]], "why": "每个 agent 的接收槽位数固定，因此局部拥挤时，每一轮的通信量也有上限。"}, "msgpos": {"title": "Message Slot Embedding", "shape": "[13,96]", "desc": "13 个可学习向量，分别对应排序后的第 0 到第 12 槽。槽编号表示接收清单中的顺序。", "steps": [["msg_nbrs_embedding", "与收到的消息逐元素相加。"]], "why": "给消息提供槽位身份；否则 self-attention 对消息顺序不敏感。"}, "msgadd": {"title": "消息 + 槽位编码", "shape": "2 × [13,96] → [13,96]", "desc": "逐元素相加后进入 Decoder。", "steps": [["Cᵣ = Mᵣ₋₁ + E_slot", "每轮重新读取邻居消息。"]], "why": "区分来自不同邻居的消息。"}, "cat": {"title": "Concat", "shape": "[32,96] + [13,96] → [45,96]", "desc": "沿序列轴拼接，而不是沿特征轴。", "steps": [["Xᵣ = concat(z,Cᵣ)", "32 个本地 latent token 和 13 个消息 token 都具有 96 维。"]], "why": "令本地信息与邻居消息在同一 token 空间交互。固定 z 在四轮中反复使用。"}, "dec": {"title": "Decoder Block × 3", "shape": "[45,96] → [45,96]", "desc": "三个 Self-Attention Block 对拼接后的序列联合建模。", "steps": [["Q = KV = Xᵣ", "每头内部宽 64，总投影宽 192；即使输入只有 96 维。"], ["双注意力矩阵", "各 [3,45,45]，latent 与消息可相互关注，缺失消息 key 被屏蔽。"], ["输出", "拼头 [45,192] 再投影 [45,96]，逐层残差与 SwiGLU。"]], "why": "不是只把邻居消息做平均，而是让模型学习当前局面需要关注哪些信息。"}, "readq": {"title": "Learnable Output Query", "shape": "[1,96]", "desc": "每轮都重新使用同一个可学习读出 query。", "steps": [["act_msg_embd", "参数表只有一行，形状 [1,96]。"]], "why": "将 45 个上下文 token 汇总为一个供消息和动作共用的决策向量。"}, "read": {"title": "Output Cross-Attention Block", "shape": "Q [1,96], KV [45,96] → [1,96]", "desc": "由一个 query 查询 45 个已融合 token，而非取最后一个 token。", "steps": [["投影", "Q₁/Q₂ 各 [3,1,64]；K₁/K₂/V 各 [3,45,64]。"], ["注意力", "两个权重矩阵各 [3,1,45]；对 V 做差分加权汇总。"], ["输出", "[1,192] → [1,96]，残差和 SwiGLU。"]], "why": "把变动的邻居消息与固定本地 latent 汇总为统一的读出。"}, "lnh": {"title": "最终 RMSNorm", "shape": "[1,96] → [1,96]", "desc": "对读出向量归一化，随后共享给两个 head。", "steps": [["hᵣ = RMSNorm(h)", "归一化不改变形状。"]], "why": "稳定动作和消息预测。"}, "action": {"title": "Action Head", "shape": "[1,96] → [5]", "desc": "去掉长度为 1 的 token 轴，使用无 bias 线性层。", "steps": [["aᵣ = hᵣ Wₐ", "Wₐ: [96,5]，得到五个动作 logits。"], ["轮次", "代码每轮都会计算 logits；推理只返回第四轮，训练实际对各轮 CE 求平均。"]], "why": "同一个读出既要支持当前动作，又要支持传给其他 agent 的消息。"}, "message": {"title": "Message Head", "shape": "[1,96] → [96]", "desc": "无 bias 线性层；逻辑上将单 token 看作一个 96 维消息。", "steps": [["mᵣ = hᵣ Wₘ", "Wₘ: [96,96]；没有动作分类 softmax。"], ["下一轮", "广播给局部邻居并保留自身消息；接收方同时运行相同模型。"]], "why": "消息是端到端学习的潜在向量，没有独立语义标签。"}, "soft": {"title": "Softmax / Sample", "shape": "[5] → 标量动作", "desc": "仅在最后一轮对 logits 做 softmax，再采样（也支持 argmax）。", "steps": [["p = softmax(a⁴)", "五种离散动作：等待、上下左右。"]], "why": "四轮通信结束后才执行一次环境动作。"}, "att": {"title": "Differential Attention", "shape": "[Tq,Dq] → [Tq,Dq]", "desc": "LC-MAPF 的所有 Self/Cross-Attention 使用双 Q/K，V 共享。重点是差分注意力的计算，而非普通 Transformer 的基础推导。", "steps": [["Q₁,Q₂ = Linear(Q); K₁,K₂,V = Linear(KV)", "分别按 3 个头拆分，每头宽 64，Q/K 每头 RMSNorm。"], ["A₁ = softmax(Q₁K₁ᵀ/8 + mask); A₂ 同理", "每个矩阵 [3,Tq,Tkv]。不使用 causal mask。"], ["Y = (A₁ − softplus(λ)A₂)V", "λ 每头可学习，初始为 −4。得到 [3,Tq,64]。"], ["Concat heads → GroupNorm → Linear", "[Tq,192] → [Tq,Dq]。"]], "why": "两组 attention 的差用于抑制无关信息，同时保留有价值的关联。"}, "norm": {"title": "RMSNorm", "shape": "[T,D] → [T,D]", "desc": "沿特征维计算均方根并使用可学习缩放，不减均值。", "steps": [["RMSNorm(x) = γ ⊙ x / sqrt(mean(x²)+ε)", "ε = 1e−5。"]], "why": "代码使用 pre/post normalization，而不只是普通 pre-norm。"}, "res": {"title": "Residual Add", "shape": "[T,D] → [T,D]", "desc": "将子层输出与子层输入相加。", "steps": [["x + RMSNorm(F(RMSNorm(x)))", "Cross-Attention 的残差来自 query，而不是 KV。"]], "why": "保持原始信息，并让深层网络更易优化。"}, "mlp": {"title": "SwiGLU MLP", "shape": "[T,D] → [T,D]", "desc": "对每个 token 独立变换，不混合其他 token。", "steps": [["Linear: D → 8D", "拆成 a,b 两组 [T,4D]。"], ["a ⊙ SiLU(b)", "门控后 [T,4D]。"], ["Linear: 4D → D", "编码器 D=192，latent/decoder D=96。"]], "why": "在 attention 已经完成跨 token 信息混合之后，进一步提取非线性特征。"}};const $=id=>document.getElementById(id);let current="obs";function fillSteps(el,d){el.replaceChildren();for(const [title,body] of d.steps){const li=document.createElement('li'),st=document.createElement('strong');st.textContent=title;li.append(st,document.createTextNode(body));el.append(li)}}function select(k,open=false){current=k;const d=data[k];$('title').textContent=d.title;$('shape').textContent=d.shape;$('desc').textContent=d.desc;$('why').textContent=d.why;fillSteps($('steps'),d);document.querySelectorAll('.mod').forEach(n=>n.classList.toggle('active',n.dataset.key===k));if(open){$('mt').textContent=d.title;const body=$('mb');body.replaceChildren();const shape=document.createElement('code');shape.className='shape-readout';shape.textContent=d.shape;const p=document.createElement('p');p.textContent=d.desc;const ul=document.createElement('ul');ul.className='calc';fillSteps(ul,d);const why=document.createElement('p');why.className='design';why.textContent='设计缘由：'+d.why;body.append(shape,p,ul);if(k==='gather')body.append(gatherExample());body.append(why);if(['enc','dec','latent','read'].includes(k)){const note=document.createElement('p');note.textContent='Block 的残差与归一化结构可在主图下方点击展开；此处按该层的 Q/KV 来源解释。';body.append(note)}if(!$('modal').open)$('modal').showModal()}}document.querySelectorAll('.mod').forEach(n=>{n.addEventListener('click',()=>{pause();select(n.dataset.key,true)});n.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(n.dataset.key,true)}})});$('open').onclick=()=>select(current,true);$('close').onclick=()=>$('modal').close();function round(r){document.querySelectorAll('#rounds button').forEach((b,i)=>b.setAttribute('aria-pressed',i+1===r));$('roundnote').textContent=r===1?'第 1 轮：所有发送者提供可学习初始消息 m⁰；z 已编码完成。':r===4?'第 4 轮：收到 m³，计算最终动作 logits，执行一次动作。':'第 '+r+' 轮：收到上一轮邻居与自身消息 m'+(r-1)+'，重用 z，产生新消息。'}for(let r=1;r<=4;r++){let b=document.createElement('button');b.textContent='第 '+r+' 轮';b.onclick=()=>round(r);$('rounds').append(b)}const flow=['obs','tok','pos','nbr','add','enc','latentq','latent','lnz',...Array.from({length:4},()=>['gather','msgpos','msgadd','cat','dec','readq','read','lnh','action','message']).flat(),'soft'];let index=0,timer=null;function move(i){index=Math.max(0,Math.min(flow.length-1,i));round(index<9?1:Math.min(4,Math.floor((index-9)/10)+1));select(flow[index]);}function pause(){clearInterval(timer);timer=null;$('play').textContent='播放'}$('prev').onclick=()=>{pause();move(index-1)};$('next').onclick=()=>{pause();move(index+1)};$('play').onclick=()=>{if(timer){pause();return}if(index===flow.length-1)index=0;move(index);$('play').textContent='暂停';timer=setInterval(()=>{if(index===flow.length-1){pause();return}move(index+1)},1400)};$('modal').addEventListener('close',()=>{});round(1);select('obs');</script></body></html>

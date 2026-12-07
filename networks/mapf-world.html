@@ -1,0 +1,344 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MAPF-World · 网络结构与张量流</title><style>
+:root {
+  color-scheme:light; --paper:#edf1f6; --white:#fff; --ink:#182b43; --sub:#465c73;
+  --line:#cfd9e5; --accent:#006d77; --active:#daf3f1;
+  font-family:"Inter","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+}
+* { box-sizing:border-box }
+body { margin:0; background:var(--paper); color:var(--ink); line-height:1.6 }
+main { max-width:1100px; margin:auto; padding:clamp(14px,3vw,34px) }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(1.8rem,4vw,2.55rem); line-height:1.2; letter-spacing:-.04em }
+h2 { font-size:1.25rem; line-height:1.4 }
+p { color:var(--sub) }
+header p { margin-top:8px }
+a { color:#175984 }
+button,select,input { font:inherit }
+button,select { border:1px solid var(--line); background:white; color:var(--ink); border-radius:7px; padding:6px 11px }
+button { cursor:pointer }
+button:hover:not(:disabled) { border-color:var(--accent) }
+button:disabled { opacity:.44; cursor:default }
+:focus-visible { outline:3px solid #418ca8; outline-offset:3px }
+.settings,.controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px }
+.settings { margin:17px 0 12px }
+.shape-notation { margin:12px 0; font-size:.9rem }
+.settings label { display:flex; align-items:center; gap:6px }
+.workspace { display:grid; grid-template-columns:minmax(0,2.05fr) minmax(0,1fr); gap:14px; align-items:start }
+.diagram,.inspector { background:var(--white); border:1px solid var(--line); border-radius:12px; overflow:hidden }
+.diagram svg { display:block; width:100%; height:auto; max-height:780px; margin:auto }
+.inspector { padding:16px }
+.inspector > p { margin-top:9px }
+.controls { margin-top:14px }
+.primary { background:var(--accent); border-color:var(--accent); color:white }
+.timeline { display:flex; gap:6px; flex-wrap:wrap; padding:12px 0 0 }
+.timeline button { width:33px; padding:2px; font-variant-numeric:tabular-nums }
+.timeline [aria-current="step"] { color:white; background:var(--accent); border-color:var(--accent) }
+.shape-readout { display:block; width:fit-content; max-width:100%; margin-top:10px; padding:5px 8px; background:#ebf5f6; border-radius:5px; color:#04535c; overflow-wrap:anywhere }
+code,.shape { font-family:ui-monospace,"Cascadia Code",monospace; font-variant-numeric:tabular-nums }
+.detail { border-top:1px solid var(--line); padding-top:10px; font-size:.88rem }
+.badge { color:var(--accent); font-size:.85rem; font-weight:650; margin-bottom:5px }
+svg .edge { fill:none; stroke:#8092a8; stroke-width:1.65; marker-end:url(#arrow) }
+svg .edge.active { stroke:var(--accent); stroke-width:3; marker-end:url(#arrow-active) }
+svg .node rect { stroke:#8c9db0; stroke-width:1; rx:7; fill:#f6f8fb }
+svg .node text { text-anchor:middle; fill:var(--ink); font-size:15px; font-weight:670 }
+svg .node .small { font-size:10.5px; font-weight:500; fill:var(--sub) }
+svg .node.input rect { fill:#eef6fd }
+svg .node.transformer rect { fill:#eef0fd; stroke:#999ecf }
+svg .node.output rect { fill:#eaf6f4 }
+svg .node.active rect { fill:var(--active); stroke:var(--accent); stroke-width:2.5 }
+svg .shape { fill:var(--sub); font-size:12px; paint-order:stroke; stroke:#fff; stroke-width:4px; stroke-linejoin:round }
+svg .shape.active { fill:#005d66; font-weight:750 }
+svg .packet { fill:#007681; stroke:white; stroke-width:1.8; pointer-events:none }
+svg .zone { fill:#fff; stroke:#c1cddd; stroke-width:1; stroke-dasharray:5 4; rx:10 }
+svg .zone-label { fill:#496079; font-size:11px }
+svg .node[role="button"] { cursor:pointer }
+svg .node[role="button"]:hover rect,svg .node[role="button"]:focus-visible rect { stroke:var(--accent); stroke-width:2.7; fill:var(--active) }
+dialog { width:min(780px,calc(100% - 24px)); max-height:calc(100% - 24px); padding:0; color:var(--ink); background:white; border:1px solid var(--line); border-radius:12px }
+dialog::backdrop { background:#172b46a0 }
+.modal-head { position:sticky; z-index:2; top:0; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 18px; background:white; border-bottom:1px solid var(--line) }
+.modal-body { padding:15px 18px 20px }
+.modal-body p + p { margin-top:8px }
+.modal-body .settings { margin-top:12px }
+.design { padding:8px 10px; margin-top:12px; background:#ebf5f6; border-radius:6px }
+.design strong { color:#04535c; margin-right:.5em }
+.calc { margin:12px 0; padding:0; list-style:none; display:grid; gap:7px }
+.calc li { padding:8px 11px; border:1px solid var(--line); border-radius:6px }
+.calc code { display:block; color:#04535c; overflow-wrap:anywhere }
+.example-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; align-items:start }
+.cost-grid { display:grid; grid-template-columns:repeat(11,minmax(0,1fr)); gap:2px }
+.cost-grid button { min-width:0; padding:0; aspect-ratio:1; border-radius:3px; font:clamp(.57rem,1.2vw,.85rem) ui-monospace,monospace; background:#f0f5fa }
+.cost-grid .nearer { background:#dff2e9 }
+.cost-grid .farther { background:#fff1de }
+.cost-grid .wall { background:#354b62; color:white }
+.cost-grid .center { box-shadow:inset 0 0 0 2px var(--accent) }
+.cost-grid [aria-pressed="true"] { outline:2px solid var(--ink); z-index:1 }
+.global-grid { grid-template-columns:repeat(17,minmax(0,1fr)) }
+.global-grid span { display:grid; place-items:center; aspect-ratio:1; font:clamp(.48rem,1vw,.72rem) ui-monospace,monospace; background:#f0f5fa }
+.global-grid .window { background:#dff2e9 }
+.global-grid .wall { background:#354b62; color:white }
+.global-grid .goal { box-shadow:inset 0 0 0 2px #8b5a19 }
+.cell-readout { padding:10px; background:#f1f6fa; border-radius:6px; margin-top:7px }
+.token-groups { display:flex; gap:6px; flex-wrap:wrap; margin:9px 0 }
+.token-groups span { padding:5px 8px; background:#ebf5f6; border-radius:5px }
+.example-table { border-collapse:collapse; width:100%; margin:10px 0 }
+.example-table th,.example-table td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--line) }
+.table-scroll { overflow:auto }
+@media(max-width:560px) { .example-layout { grid-template-columns:1fr } }
+@media(max-width:830px) {
+  .workspace { grid-template-columns:minmax(0,1fr) }
+  .inspector { grid-row:1 }
+  .diagram svg { max-height:none }
+}
+
+main{max-width:1440px}.workspace{grid-template-columns:minmax(0,1fr) 320px}.diagram{padding:8px}.diagram svg{max-height:none;min-width:0}.inspector{position:sticky;top:12px}.mod{cursor:pointer}.mod rect{fill:#f6f8fb;stroke:#899cb2;stroke-width:1.3}.mod text{fill:#182b43;text-anchor:middle;font-size:15px;font-weight:660;pointer-events:none}.mod .minor{font-size:12px;font-weight:500;fill:#465c73}.mod.input rect{fill:#eaf3fc}.mod.query rect{fill:#fff1d9;stroke:#c4a36a}.mod.attention rect{fill:#e8e8fa;stroke:#9b9dc9}.mod.norm rect{fill:#fce8d9;stroke:#c3a58f}.mod.head rect{fill:#e4f4ee;stroke:#86b6a7}.mod:hover rect,.mod:focus-visible rect,.mod.active rect{stroke:#006d77;stroke-width:3;fill:#daf3f1}.wire{fill:none;stroke:#60758d;stroke-width:1.8;marker-end:url(#arr)}.wire.comm{stroke:#a66b37;stroke-dasharray:7 5;marker-end:url(#comm)}.blockwire{marker-end:url(#arr2)}.group{fill:#fafcfe;stroke:#b7c6d9;stroke-dasharray:6 4}.zone-title{font-size:15px;font-weight:700;fill:#465c73}.shape{font-size:13px;fill:#40566c;paint-order:stroke;stroke:white;stroke-width:4;stroke-linejoin:round}.minor,.comm-label{font-size:12px;fill:#536a80}.comm-label{fill:#996131}.legend{display:flex;gap:8px 15px;flex-wrap:wrap;margin:15px 0;font-size:13px}.legend span:before{content:"";display:inline-block;width:13px;height:13px;border:1px solid #9aaabe;border-radius:3px;margin-right:5px;vertical-align:-2px;background:var(--c)}.block-section{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}.block-section svg{width:100%;max-width:550px}.calc li strong{display:block;margin-bottom:3px;color:#04535c}.smallnote{font-size:.85rem}.rounds{display:flex;gap:5px;flex-wrap:wrap;margin-top:12px}.rounds button[aria-pressed=true]{background:var(--accent);color:white}.modal-body .calc{margin:12px 0} @media(max-width:900px){.workspace{grid-template-columns:1fr}.inspector{position:static;grid-row:auto}.diagram{overflow:auto}.diagram #network{min-width:780px}.block-section{grid-template-columns:1fr}.block-section svg{min-width:0}} 
+.diagram svg{max-height:none}.inspector{position:sticky;top:12px}.calc li strong{display:block}.detail{margin-top:12px}.node{cursor:pointer}@media(max-width:750px){.workspace{grid-template-columns:1fr}.inspector{position:static}}.world-cycle { position:static; margin-top:18px }
+.world-example { margin:12px 0; padding:12px; border:1px solid var(--line); border-radius:8px }
+.world-example h3 { margin:0 0 8px }
+.world-example .controls { margin:10px 0 }
+.world-example button[aria-pressed="true"] { background:var(--accent); color:white }
+.world-example td,.world-example th { white-space:normal }
+.world-example td:first-child { white-space:nowrap }
+.world-emphasis { background:#e1f4ee }
+.world-note { margin-top:9px }
+.world-stages { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 }
+.world-stages span { padding:5px 8px; border-radius:6px; background:#ebf5f6 }
+.world-rows { overflow-wrap:anywhere; word-spacing:.1em }
+.world-cycle .world-example { border:0; padding:0; margin:0 }
+</style></head><body><main><header><h1>MAPF-World 网络结构与张量流</h1><p>单个 Ego agent · 从下往上读 · 点击任意矩形查看计算细节</p></header><p class="shape-notation">Small / 3M 配置 · d=160 · 256 tokens · 不展示 batch 维度。图按公开代码实现绘制，论文与代码差异在对应模块注明。</p><div class="workspace"><div class="diagram"><svg viewBox="0 0 740 945" aria-label="MAPF-World architecture"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0 0 L7 3 L0 6" fill="#8092a8"/></marker></defs><path class="edge" d="M230 865 V827 H350 V800" /><text class="shape" x="260" y="845" text-anchor="middle">[121]</text><path class="edge" d="M510 865 V827 H390 V800" /><text class="shape" x="480" y="845" text-anchor="middle">[130]</text><path class="edge" d="M370 750 V724 H180 V700" /><text class="shape" x="180" y="719" text-anchor="middle">[256]</text><path class="edge" d="M370 750 V724 H560 V700" /><text class="shape" x="560" y="719" text-anchor="middle">[256]</text><path class="edge" d="M180 648 V590" /><text class="shape" x="180" y="620" text-anchor="middle">[256,160]</text><path class="edge" d="M560 648 V590" /><text class="shape" x="560" y="620" text-anchor="middle">[256,160]</text><path class="edge" d="M180 530 V470" /><text class="shape" x="180" y="500" text-anchor="middle">[256,160]</text><path class="edge" d="M560 530 V470" /><text class="shape" x="560" y="500" text-anchor="middle">[256,160]</text><path class="edge" d="M560 414 V360" /><text class="shape" x="560" y="385" text-anchor="middle">[256,160]</text><path class="edge" d="M180 414 V360" /><text class="shape" x="180" y="385" text-anchor="middle">[5]</text><path class="edge" d="M560 304 V258" /><text class="shape" x="560" y="280" text-anchor="middle">[256,67]</text><path class="edge" d="M560 202 V168" /><text class="shape" x="560" y="185" text-anchor="middle">[13]</text><path class="edge" d="M685 139 H716 V724 H628" stroke-dasharray="6 4"/><text class="shape" x="707" y="412" text-anchor="middle" transform="rotate(-90 707 412)">跨步覆盖 · [256] 长度不变</text><path d="M290 559 H450" stroke="#9186c1" stroke-dasharray="5 4"/><text x="370" y="550" class="zone-label" text-anchor="middle">同一组参数</text><g class="node input" data-key="obs" role="button" tabindex="0" aria-label="BFS Cost-to-go"><rect x="100" y="865" width="260" height="55"/><text x="230.0" y="889">BFS Cost-to-go</text><text class="small" x="230.0" y="907">11 × 11 距离差图</text></g><g class="node input" data-key="agents" role="button" tabindex="0" aria-label="Agent tokenizer"><rect x="380" y="865" width="260" height="55"/><text x="510.0" y="889">Agent tokenizer</text><text class="small" x="510.0" y="907">13 × 10 字段</text></g><g class="node input" data-key="tokens" role="button" tabindex="0" aria-label="拼接 / Padding"><rect x="230" y="750" width="280" height="50"/><text x="370.0" y="774">拼接 / Padding</text><text class="small" x="370.0" y="792">121 + 130 + 5</text></g><g class="node input" data-key="fastemb" role="button" tabindex="0" aria-label="Fast embedding"><rect x="55" y="648" width="250" height="52"/><text x="180.0" y="672">Fast embedding</text><text class="small" x="180.0" y="690">Token + learned PE</text></g><g class="node input" data-key="worldemb" role="button" tabindex="0" aria-label="World embedding"><rect x="435" y="648" width="250" height="52"/><text x="560.0" y="672">World embedding</text><text class="small" x="560.0" y="690">Token + SAPE</text></g><g class="node transformer" data-key="shared" role="button" tabindex="0" aria-label="共享 Transformer ×5"><rect x="55" y="530" width="250" height="60"/><text x="180.0" y="554">共享 Transformer ×5</text><text class="small" x="180.0" y="572">5 heads · d=160</text></g><g class="node transformer" data-key="shared" role="button" tabindex="0" aria-label="共享 Transformer ×5"><rect x="435" y="530" width="250" height="60"/><text x="560.0" y="554">共享 Transformer ×5</text><text class="small" x="560.0" y="572">5 heads · d=160</text></g><g class="node output" data-key="fasthead" role="button" tabindex="0" aria-label="Action head"><rect x="55" y="414" width="250" height="56"/><text x="180.0" y="438">Action head</text><text class="small" x="180.0" y="456">LN → last token → Linear</text></g><g class="node transformer" data-key="world" role="button" tabindex="0" aria-label="World Transformer ×4"><rect x="435" y="414" width="250" height="56"/><text x="560.0" y="438">World Transformer ×4</text><text class="small" x="560.0" y="456">RMSNorm · RoPE · 4 heads</text></g><g class="node output" data-key="fasthead" role="button" tabindex="0" aria-label="执行 Ego 动作"><rect x="55" y="304" width="250" height="56"/><text x="180.0" y="328">执行 Ego 动作</text><text class="small" x="180.0" y="346">Wait / Up / Down / Left / Right</text></g><g class="node output" data-key="worldhead" role="button" tabindex="0" aria-label="World head"><rect x="435" y="304" width="250" height="56"/><text x="560.0" y="328">World head</text><text class="small" x="560.0" y="346">每行 Linear 160 → 67</text></g><g class="node output" data-key="decode" role="button" tabindex="0" aria-label="按字段解码"><rect x="435" y="202" width="250" height="56"/><text x="560.0" y="226">按字段解码</text><text class="small" x="560.0" y="244">完整预测 [256] + 意图 [13]</text></g><g class="node output" data-key="feedback" role="button" tabindex="0" aria-label="保留预测意图"><rect x="435" y="110" width="250" height="58"/><text x="560.0" y="134">保留预测意图</text><text class="small" x="560.0" y="152">覆盖下一真实观测的有效意图槽</text></g><g class="node input" data-key="train" role="button" tabindex="0" aria-label="训练：联合监督"><rect x="55" y="110" width="250" height="58"/><text x="180.0" y="134">训练：联合监督</text><text class="small" x="180.0" y="152">LaCAM 专家 · 两个 CE</text></g><text x="180" y="402" class="zone-label" text-anchor="middle">FAST SYSTEM</text><text x="560" y="402" class="zone-label" text-anchor="middle">SLOW SYSTEM</text></svg></div><aside class="inspector" id="inspector" aria-live="polite"><div class="badge">MODULE INSPECTOR</div><h2 id="title"></h2><code id="shape" class="shape-readout"></code><p id="desc"></p><ol class="calc" id="steps"></ol><div class="design" id="design"><strong>设计动机</strong><span id="why"></span></div><div class="controls"><button id="open-example" class="primary" hidden>查看交互过程</button></div></aside></div><section class="inspector world-cycle" id="closed-loop"></section></main>
+<dialog id="example-dialog" aria-labelledby="modal-title">
+  <div class="modal-head"><h2 id="modal-title"></h2><button id="close-example">关闭</button></div>
+  <div class="modal-body" id="modal-example"></div>
+</dialog>
+<script>const data={"obs": {"title": "局部观测与 BFS", "shape": "地图 [H,W] → [11,11]", "desc": "在已知静态障碍地图上，从目标格反向 BFS，计算每个格到目标的最短路距离 D。并非 LNS 或联合路径规划。", "steps": [["Cost-to-go", "C(u)=D(u)−D(pᵢ)，中心为 0，负值表示更接近目标。"], ["离散化", "不可达 → −80；小于 −20 → −40；大于 20 → 40；其余保留整数。"], ["示例", "D(pᵢ)=12，右侧 D=11，则右侧 token 值 −1，映射 ID 19。"]], "why": "提供全局障碍约束下的局部方向引导，不保证多智能体无碰撞。"},
+"agents": {"title": "Agent tokenizer", "shape": "[13,10] → [130]", "desc": "按可达的测地距离排序，至多 13 个（包含自身）；不足补空。", "steps": [["位置与目标", "相对 ego 的 (x,y,gx,gy)，默认截断至 [−20,20]。"], ["历史", "实际执行的最近 5 个动作，ID 44 表示无历史，45–49 分别为 wait/up/down/left/right。"], ["意图", "对邻居自身目标计算四个方向是否降低 BFS 距离，按 up/down/left/right 编成 4-bit，ID=50+二进制整数。例如 1001 → 59。不是单个方向。"]], "why": "同一个 agent 的十个 token 保留身份关联；意图给出可能的目标导向动作集合。"},
+"tokens": {"title": "组装观测与补齐", "shape": "[121]+[130]+[5] → [256]", "desc": "每个环境步先由真实观测组装 256 个离散 ID。每个 agent 占 10 个固定字段，意图总是该组的最后一项。", "steps": [["实测输入的 256 个位置", "0–120 是地图，121–250 是 13 组 agent 字段，251–255 固定填 ID 66。邻居不足时，空 agent 槽的 10 个位置也填 66。"], ["意图槽的绝对行号", "0 起始编号。第 j 组从 121+10j 开始，意图位是 130+10j，也就是 130、140、…、250。"], ["先组装，再覆盖", "预测意图只在已组装好的下一帧观测上原位覆盖，输入前后始终是 [256]。地图、坐标、历史与末尾的 5 个位置沿用新观测。"], ["Padding 进入网络后", "ID 66 也会查 token embedding。默认注意力没有按 ID 66 屏蔽这些行。Fast 还给它加序号编码，并用最后一行作为动作读出。"]], "why": "固定字段位置让模型可以逐槽读取观测与预测。"},
+"fastemb": {"title": "Fast embedding", "shape": "[256] → [256,160]", "desc": "独立词嵌入 W_fast[67,160]，加可学习序号位置嵌入 P[256,160]。", "steps": [["逐 token", "X_fast[k]=W_fast[id_k]+P[k]。"], ["Dropout", "训练启用，推理关闭。"]], "why": "Fast 沿用 GPT 风格的序号 PE；公开代码并非两条分支都用 SAPE。"},
+"worldemb": {"title": "World Embedding：逐行加入 SAPE", "shape": "内容 [256,160] + 几何 [256,160] → [256,160]", "desc": "对同一行 k，先按 token ID 查内容向量，再算该字段对应的几何向量。两条 [160] 逐元素相加，输入仍有 256 行。", "steps": [["地图行 k=0…120", "查表只看这一格的距离差 ID。SAPE 单独从该格在 11×11 视野中的坐标 (x,y) 取 [r,sinθ,cosθ]，再经 Linear(3,160)。同一个距离差 ID 出现在两格时，内容向量相同，几何向量可以不同。"], ["每组 agent 的 10 行", "从序列本身读前四项，反查成相对位置 (x,y) 与相对目标 (gx,gy)。共享 Linear 分别得 E_pos 和 E_goal。分配顺序是位置两行用 E_pos，目标两行用 E_goal，历史五行与意图一行用 E_pos。"], ["补位的两种情况", "序列末尾五行的 SAPE 直接置零。空 agent 槽的坐标 ID 66 会按 0 解码，再进入同一个极坐标投影，因此它的 SAPE 和末尾五行的全零处理不同。"], ["论文中的差异", "论文给历史和意图的六行分配的是「目标 − 位置」；这里的交互示例按公开代码，六行都取 E_pos。"]], "why": "为相同内容的地图格或 agent 字段加入能对应到局部空间的几何信息。"},
+"shared": {"title": "共享 Transformer backbone", "shape": "[256,160] → [256,160]", "desc": "两路各自执行相同权重的 5 层 GPT Block，互不交换中间激活。", "steps": [["Pre-LN MHA", "5 heads × 32；Q,K,V 各 [5,256,32]；注意力 [5,256,256]；默认非因果。"], ["Residual", "X ← X + MHA(LN(X))。"], ["FFN", "160→640→160，GELU；X ← X + FFN(LN(X))。重复5次。"]], "why": "共享参数而非共享两路同一张量。训练时 World 监督也改进 backbone。"},
+"fasthead": {"title": "Fast action head", "shape": "[256,160] → [160] → [5]", "desc": "LayerNorm 后只需最后一个 token（索引255，即 padding 位置）的隐状态。", "steps": [["线性", "160→67，权重与 Fast token embedding 绑定。"], ["限制动作", "保留 logits 0:5，softmax 得到 5 个动作概率。"], ["选择", "采样或 argmax，输出 wait/up/down/left/right。训练时使用完整 logits 的末位置。"]], "why": "末 token 可以通过非因果注意力聚合完整局部观测，不是逐 token 生成。"},
+"world": {"title": "World Transformer", "shape": "[256,160] → [256,160]", "desc": "Small 版额外 4 层，4 heads × 40；Base 版 8 层 8 heads × 20。", "steps": [["RMSNorm + RoPE MHA", "Q,K,V [4,256,40]；按序号旋转 Q/K，注意力矩阵 [4,256,256]，默认非因果。"], ["残差 FFN", "RMSNorm 后 160→640→160，GELU，两次残差。"], ["输出", "最后 RMSNorm，保留所有 token 状态。"]], "why": "SAPE 是输入空间几何编码，RoPE 是 World 专有层内部的序号编码，两者不应混淆。"},
+"decode": {"title": "按字段解码：同时返回两个数组", "shape": "[256,67] → 完整预测 [256] 和意图 [13]", "desc": "先准备一个全填 66 的长度 256 数组。不同字段各取自己的行和合法列，每行选出一个 ID 写回原位置。同时单独返回 13 个意图 ID。", "steps": [["意图这条支路", "选 130、140、…、250 共 13 行。每行只看 ID 50–66 的 17 列，得到 [13,17]。逐行采样或 argmax，再把局部列号 0–16 加 50，得到 13 个全局 ID [13]。"], ["完整预测的其他字段", "121 个地图格用 ID 0–43。26 个相对坐标预测 −2…2 的变化量，加到当前 ID。26 个目标坐标用 ID 15–25 或 66。65 个历史动作使用 ID 45–49。"], ["写回原位置", "13 个意图 ID 写到完整预测的 13 个意图槽。其他字段的预测也分别写回，251–255 留作 66。完整预测和意图向量是同时返回的两个结果。"]], "why": "按固定字段恢复下一刻的离散局部观测，便于单独提取协作用的意图。"},
+"feedback": {"title": "跨环境步：覆盖下一帧的意图槽", "shape": "真实观测 [256] + 缓存意图 [13] → 更新后观测 [256]", "desc": "在启用反馈且缓存存在时，复制本帧重新编码的真实观测。对 130、140、…、250 检查当前位置，若真实意图 ID 不等于 66，就写入上一步该槽的预测 ID。", "steps": [["写入发生在两路 embedding 之前", "同一份更新后的 ID 序列分别进入 Fast 和 World。Fast 用替换后的词向量及原序号 PE，World 用替换后的词向量及基于本帧坐标计算的 SAPE。"], ["怎样影响动作", "Fast 的注意力允许最后一行读取更新后的意图，其隐藏态再交给动作 head 产生 5 个分数。替换输入可能改变动作分数，最终依然由 Fast 选动作。"], ["掩码与槽身份", "代码只检查当前真实槽是否为空。若真实 ID 有效而预测是 66，也会写入 66。两帧都独立排序并按槽号写回，代码没有按 agent ID 重新匹配。"], ["公开 Hybrid 调度", "t=0、3、6… 只走 Fast 并清掉缓存。每个周期第二步两路都跑，但还没有上一步的 World 预测可用。第三步读入第二步的预测。"]], "why": "论文周期性恢复贪心方向提示，以缓解预测误差积累。"},
+"train": {"title": "联合模仿学习", "shape": "标量 loss", "desc": "LaCAM* 专家轨迹生成 (oₜ,oₜ₊₁,aₜ)，公开 README 的数据生成桥使用 LaCAM3。", "steps": [["专家原始结果", "每个时刻所有 agent 的网格坐标，差分得到离散动作；由 tokenizer 形成当前/下一观测 [256]，标签动作标量。"], ["论文", "L=L_act+0.5L_pred；意图权重1，其它有效 token 0.5，空 token 忽略。"], ["公开代码", "区域 CE：地图1、位置2、目标1、历史0.1、意图3；区域内有效项求均值，World 总权重0.5。位置标签用下一 ID−当前 ID+2，有效范围0…4；其余 region_targets 采用各区域词表。"]], "why": "训练与推理不同：训练有真实下一观测监督；在线运行无需 LaCAM 生成联合路径。"},
+"worldhead": {"title": "World Head：每行给 67 个分数", "shape": "[256,160] → [256,67]", "desc": "把 256 行分别送进同一个 Linear(160,67)。行号不变，仍与原序列的字段位置对应。每行从 160 维隐藏特征变成 67 个词表分数。", "steps": [["第 140 行", "输入 h[140] 是第 1 组 agent 的意图隐状态。Linear 产生 logits[140,0:67]，第 k 列表示候选 ID k 的分数。"], ["交给字段解码", "此时仍有 256 行，每行 67 个 logits。下一模块才根据行的字段类型筛选合法 ID 并选择一个。"]], "why": ""}};
+const $ = id => document.getElementById(id);
+const exampleBuilders = {
+  tokens: () => feedbackExample(2),
+  worldemb: embeddingExample,
+  worldhead: () => decodingExample(true),
+  decode: () => decodingExample(false),
+  feedback: () => feedbackExample(2),
+};
+let selectedModule = 'tokens';
+const el = (tag, text, className) => {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+};
+function button(label, change) {
+  const node = el('button',label);
+  node.type = 'button';
+  node.onclick = change;
+  return node;
+}
+function example(title, description) {
+  const root = el('section',undefined,'world-example');
+  root.append(el('h3',title),el('p',description));
+  return root;
+}
+function table(headers, rows, highlight = -1) {
+  const wrapper = el('div',undefined,'table-scroll');
+  const node = el('table',undefined,'example-table');
+  const head = el('thead');
+  const row = el('tr');
+  for (const text of headers) {
+    const heading = el('th',text);
+    heading.scope = 'col';
+    row.append(heading);
+  }
+  head.append(row);
+  const body = el('tbody');
+  for (const [i, values] of rows.entries()) {
+    const line = el('tr',undefined,i === highlight ? 'world-emphasis' : undefined);
+    for (const value of values) line.append(el('td',value));
+    body.append(line);
+  }
+  node.append(head,body);
+  wrapper.append(node);
+  return wrapper;
+}
+function stages(labels) {
+  const path = el('div',undefined,'world-stages');
+  for (const label of labels) path.append(el('span',label));
+  return path;
+}
+
+function embeddingExample() {
+  const root = example('点选一行，看两个 [160] 怎么相加','以下只展示前 3 维，向量数值用于演示加法。SAPE 的几何输入按公开实现计算。');
+  const rows = [
+    {label:'地图格', k:72, id:19, feature:'距离差 −1', coord:[1,1], source:'地图格相对中心的坐标。展平行号 (1+5)×11+(1+5)=72。', token:[0.1,-0.2,0.3]},
+    {label:'Agent 位置 x', k:131, id:21, feature:'相对位置 x=1', coord:[1,2], source:'第 1 组的前两项 ID 21、22 解码为 (1,2)。位置 x、y 两行共用 E_pos。', token:[-0.1,0.2,0.3]},
+    {label:'Agent 目标 x', k:133, id:23, feature:'相对目标 x=3', coord:[3,4], source:'第 1 组的目标两项 ID 23、24 解码为 (3,4)。目标 x、y 两行共用 E_goal。', token:[0.3,0.1,-0.1]},
+    {label:'Agent 意图', k:140, id:59, feature:'方向位图 1001', coord:[1,2], source:'同一组的意图 token 只从 ID 59 取内容。SAPE 复用位置行的 E_pos，位置 (1,2) 来自该组坐标字段。', token:[0.2,0.1,-0.2]},
+    {label:'末尾 Padding', k:255, id:66, feature:'占位符', source:'251–255 的 SAPE 在拼装时直接设为零。token embedding 仍然查表。', token:[0.2,-0.1,0.1]}
+  ];
+  const buttons = el('div',undefined,'controls');
+  const body = el('div');
+  body.setAttribute('aria-live','polite');
+  root.append(buttons,body);
+  const controls = rows.map((row,i) => button(row.label,() => render(i)));
+  buttons.append(...controls);
+  const fmt = v => Number(v.toFixed(3)).toString();
+  const vector = values => '['+values.map(fmt).join(', ')+', …]';
+  function render(i) {
+    const row = rows[i];
+    controls.forEach((control,index) => control.setAttribute('aria-pressed',index === i));
+    let feature = '全零行';
+    let positional = [0,0,0];
+    if (row.coord) {
+      const [x,y] = row.coord;
+      const theta = Math.atan2(y,x);
+      const polar = [Math.hypot(x,y),Math.sin(theta),Math.cos(theta)];
+      feature = '['+row.coord.join(', ')+'] → ['+polar.map(fmt).join(', ')+'] → Linear(3,160)';
+      // An illustrative projection with the same weights for every field.
+      positional = polar.map((v,index) => v * [0.2,0.4,-0.2][index]);
+    }
+    body.replaceChildren(el('p','第 '+row.k+' 行。'+row.source), table(['来源','怎么得到','示意值'],[
+      ['Token embedding','ID '+row.id+' 查词嵌入表（'+row.feature+'）',vector(row.token)],
+      ['SAPE',feature,vector(positional)],
+      ['World 输入','同一行对应元素相加',vector(row.token.map((v,index) => v+positional[index]))]
+    ],2));
+  }
+  render(0);
+  return root;
+}
+
+const intentRows = Array.from({length:13},(_,j) => 130 + 10*j);
+function decodingExample(fromLinear) {
+  const root = example('跟踪一个意图行','以第 1 组 agent 的意图为例，下面的 logits 为示意值。');
+  const buttons = el('div',undefined,'controls');
+  const body = el('div');
+  body.setAttribute('aria-live','polite');
+  const labels = ['① 线性投影','② 截取意图区','③ 每行选一个 ID','④ 两份返回值'];
+  const controls = labels.map((label,i) => button(label,() => render(i)));
+  buttons.append(...controls);
+  root.append(buttons,body);
+  const candidates = [
+    ['0','4.80','移除 · 非意图 ID'],
+    ['50','0.10','0000'],
+    ['54','0.40','0100'],
+    ['59','2.10','1001 · 最大的合法项'],
+    ['66','0.60','空意图']
+  ];
+  function render(i) {
+    controls.forEach((control,index) => control.setAttribute('aria-pressed',index === i));
+    if (i === 0) {
+      body.replaceChildren(stages(['隐状态 [256,160]','逐行 Linear(160,67)','logits [256,67]']),
+        el('p','第 140 行进入 Linear 时有 160 个特征，输出仍在第 140 行，有 67 个分数。其他 255 行也独立用同一组 Linear 参数。'),
+        table(['词表 ID','logit','含义'],candidates));
+    } else if (i === 1) {
+      body.replaceChildren(stages(['[256,67]','取 13 个意图行','仅保留 ID 50…66','[13,17]']),
+        el('p','行索引为 '+intentRows.join('、')+'。例如第 140 行的 ID 0 分数虽然更高，但在候选列切片时就被移除。'),
+        table(['词表 ID','保留的 logit','含义'],candidates.slice(1),2));
+    } else if (i === 2) {
+      body.replaceChildren(stages(['意图分数 [13,17]','逐行选候选','13 个整数 ID [13]']),
+        el('p','第 140 行用 argmax 得到切片里的第 9 列（从 0 数起），加回偏移 50 后是词表 ID 59。采样时也是每行只选一次。'),
+        el('code','pred_intent = [54, 59, 66, …, 66]','shape-readout'));
+    } else {
+      body.replaceChildren(stages(['完整预测 [256]','单独的意图 [13]']),
+        table(['输出','第 1 组的 ID 59 在哪','其他位置'],[
+          ['pred_observation [256]','下标 140','另外写入 121 个地图格、52 个坐标和 65 个历史动作，最后 5 项留作 66。'],
+          ['pred_intent [13]','下标 1','共 13 个槽。Hybrid 只保留这一份供下一帧使用。']
+        ]),
+        el('p','并行返回这两份结果。完整预测里的地图和坐标由各自的 logits 解码得到。'));
+    }
+  }
+  render(fromLinear ? 0 : 1);
+  return root;
+}
+
+const frames = [
+  {raw:[54,55,66,66], prediction:null},
+  {raw:[58,57,53,66], prediction:[59,66,61,66]},
+  {raw:[58,56,66,66], prediction:[57,54,66,66]},
+  {raw:[57,52,64,66], prediction:null},
+];
+function feedbackExample(initial) {
+  const root = example('沿着环境步看意图如何回到 Fast','示例用四帧离散 ID 演示公开 Hybrid 的调度与掩码。每一帧先从环境重新编码真实观测。');
+  const buttons = el('div',undefined,'controls');
+  const body = el('div');
+  body.setAttribute('aria-live','polite');
+  root.append(buttons,body);
+  const controls = frames.map((_,t) => button('t = '+t,() => render(t)));
+  buttons.append(...controls);
+  function render(t) {
+    controls.forEach((control,index) => control.setAttribute('aria-pressed',index === t));
+    const {raw,prediction} = frames[t];
+    const prior = t % 3 === 0 ? null : frames[t-1]?.prediction;
+    const written = raw.map((v,i) => prior && v !== 66 ? prior[i] : v);
+    const message = t % 3 === 0
+      ? '周期首帧只跑 Fast，动作使用真实观测，World 意图缓存清空。'
+      : prior ? '从上一帧缓存取预测，逐槽覆盖有效的真实意图。更新后的同一份输入送进 Fast 和 World。'
+      : 'Fast 和 World 都前向。当前缓存为空，Fast 仍用真实意图，World 开始预测下一步意图。';
+    const data = raw.map((v,i) => [
+      intentRows[i],v,prior?.[i] ?? '—',written[i],
+      prior ? v === 66 ? '保留空槽' : '覆盖' : '使用真实值'
+    ]);
+    const layout = '输入 [256] 始终保留 121 个地图格、13×10 个 agent 字段、最后 5 项 padding。表格展开前 4 个意图槽，示例中的其余 9 个都为 66。';
+    const next = prediction
+      ? '本帧 World 的预测前 4 项为 ['+prediction.join(', ')+']。'+
+        (t % 3 === 2 ? '下一帧进入新周期，这份缓存会清空。' : '下一帧将读取这份缓存。')
+      : '本帧没有生成 World 预测。';
+    body.replaceChildren(el('p',message),
+      table(['意图位置','本帧真实 ID','上一帧预测','送进模型','操作'],data,prior ? 0 : -1),
+      el('p',layout),el('p',next,'world-note'),
+      ...(t === 2 ? [el('p','140 原本有效，所以预测的 66 可以写入。150 本来是空槽，所以拒绝上一帧预测的 61。Fast 最后一行可通过注意力读取替换后的 130 和 140。','design')] : []));
+  }
+  render(initial);
+  return root;
+}
+
+function choose(key, show) {
+  selectedModule = key;
+  const module = data[key];
+  for (const node of document.querySelectorAll('[data-key]')) {
+    const active = node.dataset.key === key;
+    node.classList.toggle('active',active);
+    node.setAttribute('aria-pressed',active);
+  }
+  $('title').textContent = module.title;
+  $('shape').textContent = module.shape;
+  $('desc').textContent = module.desc;
+  $('why').textContent = module.why;
+  $('design').hidden = !module.why;
+  $('steps').replaceChildren(...module.steps.map(([label,text]) => {
+    const item = el('li');
+    item.append(el('strong',label),document.createTextNode(text));
+    return item;
+  }));
+  $('open-example').hidden = !exampleBuilders[key];
+  if (show && exampleBuilders[key]) openExample();
+  if (show && !exampleBuilders[key] && innerWidth < 750) $('inspector').scrollIntoView({block:'nearest'});
+}
+function openExample() {
+  const module = data[selectedModule];
+  $('modal-title').textContent = module.title;
+  $('modal-example').replaceChildren(el('code',module.shape,'shape-readout'),exampleBuilders[selectedModule]());
+  if (!$('example-dialog').open) $('example-dialog').showModal();
+}
+for (const node of document.querySelectorAll('[data-key]')) {
+  node.addEventListener('click',() => choose(node.dataset.key,true));
+  node.addEventListener('keydown',e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      choose(node.dataset.key,true);
+    }
+  });
+}
+$('open-example').onclick = openExample;
+$('close-example').onclick = () => $('example-dialog').close();
+$('closed-loop').append(feedbackExample(0));
+choose('tokens',false);
+
+</script></body></html>
